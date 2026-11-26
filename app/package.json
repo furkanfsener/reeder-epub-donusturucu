@@ -1,0 +1,68 @@
+{
+    "name":  "reeder-epub-donusturucu",
+    "productName":  "Reeder EPUB Donusturucu",
+    "version":  "1.4.0",
+    "description":  "PDF, metin ve manga dosyalarini e-okuyucu icin EPUB\u0027a cevirir",
+    "main":  "main.js",
+    "license":  "MIT",
+    "devDependencies":  {
+                            "@fontsource/archivo":  "^5.3.0",
+                            "@fontsource/atkinson-hyperlegible":  "^5.3.0",
+                            "@fontsource/literata":  "^5.3.0",
+                            "electron":  "33.4.11",
+                            "electron-builder":  "^26.18.0",
+                            "jszip":  "^3.10.1",
+                            "pdfjs-dist":  "^3.11.174"
+                        },
+    "dependencies":  {
+                         "@tesseract.js-data/eng":  "^1.0.0",
+                         "@tesseract.js-data/tur":  "^1.0.0",
+                         "node-unrar-js":  "^2.0.2",
+                         "tesseract.js":  "^7.0.0"
+                     },
+    "scripts":  {
+                    "start":  "electron .",
+                    "dist":  "electron-builder --win nsis"
+                },
+    "build":  {
+                  "appId":  "tr.reeder.epubdonusturucu",
+                  "productName":  "Reeder EPUB Donusturucu",
+                  "files":  [
+                                "main.js",
+                                "preload.js",
+                                "unrar-worker.js",
+                                "package.json",
+                                "www/**",
+                                "node_modules/**",
+                                "!node_modules/@tesseract.js-data/*/4.0.0/**"
+                            ],
+                  "asarUnpack":  [
+                                     "node_modules/**",
+                                     "unrar-worker.js"
+                                 ],
+                  "directories":  {
+                                      "output":  "../dist"
+                                  },
+                  "win":  {
+                              "target":  [
+                                             "nsis"
+                                         ],
+                              "signAndEditExecutable":  false,
+                              "icon":  "build/icon.ico"
+                          },
+                  "afterPack":  "build/afterPack.js",
+                  "nsis":  {
+                               "oneClick":  false,
+                               "perMachine":  false,
+                               "allowToChangeInstallationDirectory":  true,
+                               "createDesktopShortcut":  true,
+                               "createStartMenuShortcut":  true,
+                               "shortcutName":  "Reeder EPUB Dönüştürücü",
+                               "artifactName":  "Reeder-EPUB-Donusturucu-Kurulum.exe",
+                               "installerLanguages":  [
+                                                          "tr_TR"
+                                                      ],
+                               "language":  "1055"
+                           }
+              }
+}

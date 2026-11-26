@@ -1,0 +1,39 @@
+Reeder EPUB Donusturucu - gelistirme notlari
+
+KLASORLER
+  app\          Uygulamanin kaynak kodu (main.js, preload.js, unrar-worker.js, www\index.html)
+  dist\         Derleme ciktisi: Reeder-EPUB-Donusturucu-Kurulum.exe ve win-unpacked\
+  tools\node\   Tasinabilir Node.js 22 (kurulum gerektirmez)
+  test\ test2\ test3\ test4\   Otomatik testler
+  app.asar.yedek-*  Eski surumlerin yedekleri (geri donmek icin resources\app.asar yerine koy)
+
+PowerShell'de once Node'u yola ekle:
+  $env:Path = "$PWD\tools\node;$env:Path"
+
+UYGULAMAYI KAYNAKTAN CALISTIR (app klasorunde):
+  npm start
+
+KURULUM DOSYASI OLUSTUR (app klasorunde):
+  npm run dist
+  -> dist\Reeder-EPUB-Donusturucu-Kurulum.exe
+
+TESTLER (_kaynak klasorunde):
+  & .\app\node_modules\electron\dist\electron.exe .\test    (kitap, kepub, seri, bolum duzenleyici, profil, manga)
+  & .\app\node_modules\electron\dist\electron.exe .\test2   (CBR ve OCR)
+  & .\app\node_modules\electron\dist\electron.exe .\test5   (panel panel okuma: sayi, sira, onizleme)
+  Sonuclar: %TEMP%\claude\reeder-test.json, reeder-test2.json, reeder-test5.json
+
+SIMGE
+  Kaynak: app\build\icon.svg. Degistirdikten sonra PNG/ICO uret:
+    & .\app\node_modules\electron\dist\electron.exe .\simge
+  -> app\build\icon.ico, app\build\icon.png, app\www\icon.png (pencere simgesi)
+  .exe simgesi derlemede app\build\afterPack.js -> set-icon.ps1 ile yazilir (rcedit gerekmez).
+
+NOTLAR
+  - RAR acma (node-unrar-js) ayri bir is parcaciginda (unrar-worker.js) calisir; ana surecte
+    calistirildiginda sonraki OCR cagrilarini kilitliyordu.
+  - OCR: tesseract.js, Turkce + Ingilizce dil verisi (4.0.0_best_int) uygulamayla birlikte gelir,
+    internet gerekmez. Ilk kullanimda dil dosyalari %APPDATA%\Reeder EPUB Donusturucu\tessdata'ya kopyalanir.
+  - Panel okuma (detectPanels, index.html): paneller arasi bos seritlerden XY-cut ile bolunur.
+    Cercevesiz ya da birbirine degen paneller ayrilamaz; o sayfa butun kalir.
+  - Kurulum dosyasi imzasiz; Windows SmartScreen "Bilinmeyen yayinci" uyarisi verir.

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3d4166"/>
+      <stop offset="1" stop-color="#23253d"/>
+    </linearGradient>
+    <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#efe6d2"/>
+    </linearGradient>
+  </defs>
+  <!-- gölge -->
+  <ellipse cx="262" cy="470" rx="150" ry="22" fill="#000" opacity=".18"/>
+  <g transform="rotate(-13 256 256)">
+    <!-- yan kalınlık (hafif yan durma) -->
+    <rect x="150" y="50" width="252" height="392" rx="46" fill="#14152a"/>
+    <!-- gövde -->
+    <rect x="124" y="40" width="252" height="392" rx="46" fill="url(#body)" stroke="#14152a" stroke-width="14"/>
+    <!-- parlama -->
+    <path d="M150 92 Q152 62 186 60 L250 60 Q170 80 158 170 Z" fill="#fff" opacity=".18"/>
+    <!-- ekran -->
+    <rect x="152" y="78" width="196" height="268" rx="14" fill="url(#scr)" stroke="#14152a" stroke-width="9"/>
+    <!-- yüz -->
+    <ellipse cx="212" cy="146" rx="14" ry="17" fill="#14152a"/>
+    <ellipse cx="288" cy="146" rx="14" ry="17" fill="#14152a"/>
+    <circle cx="217" cy="140" r="5" fill="#fff"/>
+    <circle cx="293" cy="140" r="5" fill="#fff"/>
+    <ellipse cx="190" cy="180" rx="13" ry="8" fill="#ff8fa3" opacity=".75"/>
+    <ellipse cx="310" cy="180" rx="13" ry="8" fill="#ff8fa3" opacity=".75"/>
+    <path d="M226 178 Q250 202 274 178" fill="none" stroke="#14152a" stroke-width="9" stroke-linecap="round"/>
+    <!-- metin satırları -->
+    <g stroke="#b9ad93" stroke-width="10" stroke-linecap="round">
+      <line x1="178" y1="236" x2="322" y2="236"/>
+      <line x1="178" y1="262" x2="306" y2="262"/>
+      <line x1="178" y1="288" x2="322" y2="288"/>
+      <line x1="178" y1="314" x2="270" y2="314"/>
+    </g>
+    <!-- alt çerçeve logosu -->
+    <rect x="222" y="378" width="56" height="14" rx="7" fill="#6a6f9e"/>
+  </g>
+  <!-- pırıltılar -->
+  <path d="M430 92 l10 26 26 10 -26 10 -10 26 -10 -26 -26 -10 26 -10z" fill="#ffd23f" stroke="#14152a" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M74 300 l7 17 17 7 -17 7 -7 17 -7 -17 -17 -7 17 -7z" fill="#ffd23f" stroke="#14152a" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="446" cy="250" r="9" fill="#5ec8f2" stroke="#14152a" stroke-width="5"/>
+</svg>

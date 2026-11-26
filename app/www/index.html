@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reeder EPUB Dönüştürücü</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* VOICE: sakin, işini bilen bir atölye aracı; az söz, net durumlar
+   IDEA: masadaki e-okuyucu — dosyayı atarsın, ekranında sayfanın nasıl duracağını görürsün
+   PICTURE: canlı önizlemeli e-ink cihaz çerçevesi; ayar değiştikçe sayfa yeniden işlenir
+   COLOUR and TYPE: mürekkep siyahı bant, e-ink kâğıt grisi ekran, tek keskin kırmızı vurgu; Archivo + Atkinson Hyperlegible
+   LAYOUT: solda adım adım form, sağda yapışkan cihaz; dar ekranda başlık, dosya, cihaz, ayarlar */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111213);--ink:light-dark(#141414,#ececea);--mute:light-dark(#5d5d5a,#a3a3a0);
+--panel:light-dark(#f1f1ee,#1b1c1e);--line:light-dark(#d9d9d4,#2e2f32);--acc:light-dark(#d4102b,#ff4d5e);
+--band:#121212;--paper:#eeeee9;--bezel:light-dark(#2a2a2a,#050505)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.top{background:var(--band);color:#f4f4f2}
+.top .in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 40px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(30px,4.6vw,50px);font-weight:800;max-width:16ch}
+.top h1 span{color:#ff4d5e}
+.top p{margin:0;max-width:42ch;color:#c9c9c5}
+.app{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,4vw,56px);align-items:start}
+.left{display:grid;gap:22px}
+.right{position:sticky;top:20px;display:grid;gap:12px;justify-items:center}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.tabs button{font:700 17px/1.2 Archivo,sans-serif;min-height:54px;border:0;background:transparent;color:var(--ink);cursor:pointer;padding:10px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.hint{margin:-8px 0 0;color:var(--mute);font-size:15px}
+.drop{display:grid;place-items:center;text-align:center;gap:4px;min-height:150px;border:2px dashed var(--line);border-radius:14px;padding:22px;cursor:pointer;background:var(--panel);transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--acc)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop strong{font:800 21px/1.2 Archivo,sans-serif}
+.drop span{color:var(--mute)}.drop small{color:var(--mute);font-size:13px}
+.drop:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+#fileList{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#fileList:empty{display:none}
+#fileList li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 6px 6px 12px;border:1px solid var(--line);border-radius:10px}
+.kind{font:700 12px/1 Archivo,sans-serif;padding:5px 7px;border-radius:6px;background:var(--ink);color:var(--bg);text-transform:uppercase}
+.fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fname small{color:var(--mute);margin-left:6px;white-space:nowrap}
+.ibtn{width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer;font-size:18px}
+.ibtn:hover{background:var(--panel)}
+.row-btns{display:flex}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:18px 0 0;display:grid;gap:12px}
+legend{font:800 19px/1.2 Archivo,sans-serif;padding:0 0 4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}
+label.f{display:grid;gap:5px;font-size:15px;font-weight:700}
+label.f small{font-weight:400;color:var(--mute)}
+input[type=text],input[type=number],select,textarea{font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:140px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:center;min-height:44px;cursor:pointer}
+.tg input{width:22px;height:22px;accent-color:var(--acc);margin:0;grid-row:span 2}
+.tg b{font-size:15px}.tg small{color:var(--mute);font-size:13.5px;line-height:1.35}
+.rng{display:grid;gap:4px}
+.rng div{display:flex;justify-content:space-between;font-size:15px;font-weight:700}
+.rng output{font-weight:400;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
+details{border:1px solid var(--line);border-radius:12px;padding:0 14px}
+summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center}
+details[open]{padding-bottom:14px}
+.go{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.primary{font:800 18px/1 Archivo,sans-serif;min-height:56px;padding:0 28px;border:0;border-radius:12px;background:var(--acc);color:#fff;cursor:pointer}
+.primary:disabled{opacity:.45;cursor:not-allowed}
+.ghost{font:700 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);cursor:pointer}
+.prog{display:grid;gap:6px}
+.bar{height:10px;border-radius:5px;background:var(--panel);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#status{margin:0;font-size:15px;color:var(--mute)}
+.msg{padding:12px 14px;border-radius:10px;background:var(--panel);font-size:15px}
+.msg.err{border-left:4px solid var(--acc)}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:14px;border:2px solid var(--ink);border-radius:12px}
+.res h3{font-size:18px;overflow-wrap:anywhere}
+.res p{margin:0;color:var(--mute);font-size:14px}
+.res .note{grid-column:1/-1;font-size:14px;color:var(--acc)}
+#results{display:grid;gap:10px}
+.covpick{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.filebtn{display:inline-flex;align-items:center;position:relative;cursor:pointer}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.filebtn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.mutetxt{color:var(--mute);font-size:14px;margin:0}
+.prof{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:end}
+.ce{display:grid;gap:10px;padding:14px;border:2px solid var(--acc);border-radius:12px}
+.ce h3{font-size:18px}
+.ce ol{margin:0;padding:0;list-style:none;display:grid;gap:8px;max-height:440px;overflow:auto}
+.ce li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 6px;align-items:center}
+.ce li small{grid-column:1/-1;color:var(--mute);font-size:12.5px}
+.bulk{display:grid;gap:8px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.bulk select{width:auto;flex:1 1 220px}
+.bulkh{margin:0;font-weight:700}
+/* cihaz */
+.device{width:min(100%,400px);background:var(--bezel);border-radius:26px;padding:22px 20px 46px;box-shadow:0 24px 50px -24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);position:relative}
+.device::after{content:attr(data-brand);position:absolute;bottom:15px;left:0;right:0;text-align:center;font:600 12px/1 Archivo,sans-serif;letter-spacing:.02em;color:#8a8a86}
+.screen{aspect-ratio:1072/1448;background:var(--paper);border-radius:3px;overflow:hidden;display:grid;place-items:center;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.screen img{width:100%;height:100%;object-fit:contain;display:block}
+.pv-empty{color:#77776f;font-size:15px;text-align:center;padding:20px}
+.pv-text{position:absolute;inset:0;padding:7% 7%;color:#1a1a1a;font:clamp(11px,1.5vw,14px)/1.45 Literata,Georgia,serif;overflow:hidden;text-align:left}
+.pv-text h2{font:700 1.35em/1.2 Literata,Georgia,serif;text-align:center;margin:1.4em 0 1em}
+.pv-text p{margin:0;text-indent:1.3em}
+.pv-text.sp p{text-indent:0;margin-bottom:.8em}
+.pv-text.just p{text-align:justify;hyphens:auto}
+.pv-text h2+p{text-indent:0}
+.pvnav{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
+.pvcap{margin:0;color:var(--mute);font-size:14px;text-align:center;max-width:400px}
+.thumbs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;width:min(100%,400px)}
+.thumbs img{width:100%;aspect-ratio:1072/1448;object-fit:contain;background:var(--paper);border-radius:3px;border:1px solid var(--line)}
+.howto{max-width:1240px;margin:0 auto;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
+.howto h3{font-size:18px;margin-bottom:6px}.howto p{margin:0;color:var(--mute);font-size:15px}
+.book-only,.manga-only{display:none}
+body.book .book-only,body.manga .manga-only{display:grid}
+body.book details.book-only{display:block}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.right{position:static;order:0}.left{display:contents}.left>*{order:2}.left>.tabs,.left>.hint,.left>.drop,.left>#fileList{order:-1}.right{order:1}}
+@media(max-width:600px){.device{width:min(100%,300px);padding:16px 14px 38px;border-radius:20px}.res{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="book">
+<header class="band top"><div class="in">
+  <h1>PDF, metin ve manga, <span>e-okuyucuna hazır</span> EPUB olarak</h1>
+  <p>Reeder, Kindle, Kobo, Boox, PocketBook ve Tolino için. Dosyalar bilgisayarında işlenir, hiçbir sunucuya yüklenmez. Kitaplar akıcı metne, mangalar ekranına tam oturan sayfalara dönüşür.</p>
+</div></header>
+
+<main class="band app">
+  <section class="left">
+    <div class="tabs" role="tablist" aria-label="Dönüştürme türü">
+      <button id="tab-book" role="tab" aria-selected="true">Kitap · metin</button>
+      <button id="tab-manga" role="tab" aria-selected="false">Manga · çizgi roman</button>
+    </div>
+    <p class="hint" id="modeHint">PDF'teki metni çıkarır, satır sonlarını ve tirelemeyi onarır, sayfa numaralarını ve üst bilgileri atar, bölümleri bulur.</p>
+
+    <label class="drop" id="drop">
+      <input type="file" id="fileIn" multiple>
+      <strong>Dosyaları buraya bırak</strong>
+      <span>ya da seçmek için tıkla</span>
+      <small id="acceptTxt"></small>
+    </label>
+    <ul id="fileList"></ul>
+
+    <details class="book-only" id="pasteBox">
+      <summary>Ya da metni buraya yapıştır</summary>
+      <textarea id="paste" placeholder="Ham metni yapıştır. Boş satırlar paragraf ayırır; “Bölüm 1”, “# Başlık” gibi satırlar bölüm olur."></textarea>
+    </details>
+
+    <fieldset>
+      <legend>Kitap bilgileri</legend>
+      <div class="grid2">
+        <label class="f">Başlık <input type="text" id="title" placeholder="Boş bırakırsan dosya adı kullanılır"></label>
+        <label class="f">Yazar <input type="text" id="author" data-keep placeholder="İsteğe bağlı"></label>
+        <label class="f">Dil <select id="lang" data-keep><option value="tr">Türkçe</option><option value="en">İngilizce</option><option value="ja">Japonca</option><option value="de">Almanca</option><option value="fr">Fransızca</option><option value="es">İspanyolca</option></select></label>
+        <label class="f">Cihaz <select id="preset" data-keep></select>
+          <small id="devInfo">Emin değilsen cihazın Ayarlar › Hakkında bölümüne bak</small></label>
+      </div>
+      <div class="grid2" id="customWH" hidden>
+        <label class="f">Genişlik (px) <input type="number" id="w" data-keep min="300" max="3000" value="1072"></label>
+        <label class="f">Yükseklik (px) <input type="number" id="h" data-keep min="400" max="4000" value="1448"></label>
+      </div>
+      <label class="tg" id="colorRow" hidden><input type="checkbox" id="keepColor" data-keep checked><b>Renkleri koru</b><small>Renkli e-ink ekran (Kaleido / Gallery) için kapak ve manga sayfaları gri tona çevrilmez.</small></label>
+      <div class="grid2">
+        <label class="f">Seri <input type="text" id="series" placeholder="İsteğe bağlı, ör. One Piece"></label>
+        <label class="f">Seri sırası <input type="number" id="seriesIdx" min="0" step="0.5" placeholder="ör. 1"><small>Destekleyen okuyucular (ör. Kobo, PocketBook, Boox) kitapları seriye göre gruplar.</small></label>
+      </div>
+      <div class="covpick">
+        <label class="ghost filebtn">Kapak görseli seç<input type="file" id="coverIn" accept=".jpg,.jpeg,.png,.webp"></label>
+        <span class="mutetxt" id="coverName">Seçilmedi: kitapta PDF'in ilk sayfası ya da otomatik kapak, mangada ilk sayfa kullanılır.</span>
+        <button class="ghost" id="coverClear" hidden>Kaldır</button>
+      </div>
+    </fieldset>
+
+    <fieldset class="book-only">
+      <legend>Metin düzeni</legend>
+      <div class="grid2">
+        <label class="f">Paragraflar <select id="pstyle" data-keep><option value="indent">Girintili (basılı kitap gibi)</option><option value="space">Aralarında boşluk</option></select></label>
+        <label class="f">Kapak <select id="cover" data-keep><option value="auto">PDF'in ilk sayfası, yoksa otomatik</option><option value="gen">Otomatik yazılı kapak</option><option value="none">Kapak yok</option></select></label>
+      </div>
+      <label class="tg"><input type="checkbox" id="justify" data-keep checked><b>İki yana yasla ve hecele</b><small>Satırlar düzgün biter; okuyucun destekliyorsa kelimeler hecelenir.</small></label>
+      <label class="tg"><input type="checkbox" id="detect" data-keep checked><b>Bölümleri otomatik bul</b><small>“BÖLÜM 3”, “Chapter 1”, “Önsöz” ve PDF'te iri yazılmış başlıklar içindekiler'e eklenir.</small></label>
+      <label class="tg" id="ocrRow"><input type="checkbox" id="ocr" data-keep checked><b>Taranmış PDF'lerde metni tanı (OCR)</b><small>Seçilebilir metni olmayan PDF'ler okunup akıcı metne çevrilir. Türkçe ve İngilizce; sayfa başına birkaç saniye sürer, internet gerekmez.</small></label>
+      <label class="tg"><input type="checkbox" id="cols" data-keep checked><b>Çok sütunlu sayfaları düzelt</b><small>Dergi ve makale PDF'lerinde önce sol, sonra sağ sütun okunur.</small></label>
+      <label class="tg"><input type="checkbox" id="review" data-keep><b>Oluşturmadan önce bölümleri gözden geçir</b><small>Bulunan bölümleri yeniden adlandır, bir öncekiyle birleştir ya da sil.</small></label>
+      <label class="tg" id="kepubRow" hidden><input type="checkbox" id="kepub" data-keep checked><b>Kobo için .kepub olarak kaydet</b><small>Kobo'nun hızlı okuyucusu açılır: daha düzgün sayfalama, okuma istatistikleri, bölümde kalan süre.</small></label>
+    </fieldset>
+
+    <fieldset class="manga-only">
+      <legend>Sayfa işleme</legend>
+      <div class="grid2">
+        <label class="f">Okuma yönü <select id="dir" data-keep><option value="rtl">Sağdan sola (manga)</option><option value="ltr">Soldan sağa (çizgi roman, manhwa)</option></select></label>
+        <label class="f">Çift sayfalar <select id="spread" data-keep><option value="split">İkiye böl</option><option value="rotate">Yan çevir (tek sayfa)</option><option value="keep">Olduğu gibi bırak</option></select></label>
+      </div>
+      <label class="f">Panel panel okuma <select id="panels" data-keep><option value="off">Kapalı</option><option value="only">Her panel ayrı sayfa</option><option value="both">Önce tam sayfa, sonra paneller</option></select></label>
+      <p class="hint" id="panelsHint" style="margin:0;font-size:14px" hidden>Paneller arasındaki boşluklardan bulunur ve okuma yönüne göre sıralanır; her panel ekrana büyütülür. Küçük ekranda yazılar okunur hale gelir. Önizlemede bulunan paneller numaralı çerçeveyle gösterilir.</p>
+      <div class="rng"><div><label for="gamma">Koyuluk</label><output id="gammaOut"></output></div><input type="range" id="gamma" data-keep min="0.7" max="2.4" step="0.05" value="1.5"></div>
+      <div class="rng"><div><label for="quality">Görüntü kalitesi</label><output id="qualityOut"></output></div><input type="range" id="quality" data-keep min="50" max="95" step="5" value="80"></div>
+      <div class="rng"><div><label for="sharp">Keskinlik</label><output id="sharpOut"></output></div><input type="range" id="sharp" data-keep min="0" max="100" step="5" value="25"></div>
+      <label class="tg"><input type="checkbox" id="crop" data-keep checked><b>Beyaz kenarları kırp</b><small>Taramalardaki boş kenarlar gider, çizim ekranı daha çok doldurur.</small></label>
+      <label class="tg"><input type="checkbox" id="auto" data-keep checked><b>Otomatik kontrast</b><small>Soluk taramalarda siyahı koyulaştırır, griyi beyaza çeker.</small></label>
+      <label class="tg"><input type="checkbox" id="q16" data-keep checked><b>16 gri tona indir</b><small>E-ink ekranlar zaten 16 ton gösterir; dosya küçülür, cihaz daha hızlı açar.</small></label>
+      <label class="tg"><input type="checkbox" id="fill" data-keep checked><b>Sayfayı ekran oranına tamamla</b><small>Her sayfa tam ekran boyutunda olur; okuyucu ölçeklemeyle bozmaz.</small></label>
+      <label class="tg"><input type="checkbox" id="webtoon" data-keep checked><b>Uzun webtoon şeritlerini böl</b><small>Dikey uzun görselleri ekran boyunda sayfalara keser.</small></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Çıktı</legend>
+      <div class="prof">
+        <label class="f">Ayar profili <select id="profSel"></select></label>
+        <button class="ghost" id="profDel" disabled>Sil</button>
+        <input type="text" id="profName" placeholder="Profil adı, ör. Manga · Kindle" aria-label="Profil adı">
+        <button class="ghost" id="profSave">Ayarları kaydet</button>
+      </div>
+      <label class="tg"><input type="checkbox" id="separate" data-keep><b>Her dosyayı ayrı EPUB yap</b><small>Toplu dönüştürme: dosyalar sırayla tek tek işlenir, biri bozuksa diğerleri devam eder. Kapalıysa hepsi tek kitapta birleşir.</small></label>
+      <div class="go">
+        <button class="primary" id="go" disabled>EPUB oluştur</button>
+        <button class="ghost" id="cancel" hidden>Durdur</button>
+      </div>
+      <div class="prog" id="progress" hidden><div class="bar"><i id="barI"></i></div><p id="status"></p></div>
+      <div id="msgs"></div>
+      <div class="ce" id="chapEdit" hidden></div>
+      <div class="bulk" id="bulk" hidden>
+        <p class="bulkh" id="bulkH"></p>
+        <div class="go">
+          <select id="driveSel" aria-label="Hedef cihaz"></select>
+          <button class="ghost" id="driveRefresh" aria-label="Cihazları yeniden tara" title="Cihazları yeniden tara">↻</button>
+          <button class="primary" id="sendAll">Cihaza gönder</button>
+          <button class="ghost" id="saveAll">Klasöre kaydet…</button>
+        </div>
+        <p class="mutetxt" id="bulkNote"></p>
+      </div>
+      <div id="results"></div>
+    </fieldset>
+  </section>
+
+  <aside class="right" aria-label="Önizleme">
+    <div class="device" id="device" data-brand="Reeder"><div class="screen" id="screen"><div class="pv-empty" id="pvEmpty">Dosya eklediğinde sayfa burada, cihazındaki gibi görünecek.</div></div></div>
+    <div class="pvnav" id="pvNav" hidden>
+      <button class="ghost" id="pvPrev" aria-label="Önceki sayfa">‹ Önceki</button>
+      <button class="ghost" id="pvNext" aria-label="Sonraki sayfa">Sonraki ›</button>
+    </div>
+    <p class="pvcap" id="pvCap"></p>
+    <div class="thumbs" id="thumbs"></div>
+  </aside>
+</main>
+
+<section class="band howto">
+  <div><h3 id="xferTitle">Cihaza aktarma</h3><p id="xferText"></p></div>
+  <div><h3>Taranmış PDF'ler</h3><p>PDF'te seçilebilir metin yoksa (fotoğraf tarama) metin çıkarılamaz. Araç bunu fark eder ve sayfaları görüntü olarak çevirmeyi önerir.</p></div>
+  <div><h3>Desteklenenler</h3><p>Kitap: PDF, TXT, MD, HTML, bozuk biçimli EPUB. Manga: CBZ/ZIP, CBR/RAR, EPUB, PDF, JPG/PNG/WEBP. Taranmış PDF'ler metin tanımayla (OCR) okunur. CB7/7z için önce CBZ'ye çevir.</p></div>
+</section>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const IMG_RE = /\.(jpe?g|png|webp|gif|bmp)$/i;
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tick = () => new Promise(r => setTimeout(r, 0));
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const toBlob = (c, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Görüntü kodlanamadı')), 'image/jpeg', q));
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+const baseName = n => n.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+const median = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
+
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+
+// [id, marka, ad, ekran, genişlik, yükseklik, renkli]
+// Sıra: markalar ve modeller dünya genelindeki yaygınlık sırasıyla (varsayılan seçim yine Reeder)
+const DEVICES = [
+  ['kindle-pw12', 'Kindle', 'Kindle Paperwhite (2024)', '7"', 1264, 1680],
+  ['kindle-2024', 'Kindle', 'Kindle (2022 / 2024)', '6"', 1072, 1448],
+  ['kindle-pw11', 'Kindle', 'Kindle Paperwhite (2021) / Signature', '6.8"', 1236, 1648],
+  ['kindle-colorsoft', 'Kindle', 'Kindle Colorsoft', '7"', 1264, 1680, 1],
+  ['kindle-scribe', 'Kindle', 'Kindle Scribe', '10.2"', 1860, 2480],
+  ['kindle-oasis', 'Kindle', 'Kindle Oasis', '7"', 1264, 1680],
+  ['kindle-pw4', 'Kindle', 'Kindle Paperwhite 3 / 4 · Voyage', '6"', 1072, 1448],
+  ['kindle-old', 'Kindle', 'Kindle (2019 ve öncesi)', '6"', 600, 800],
+  ['kobo-clara', 'Kobo', 'Kobo Clara BW / Clara 2E / HD', '6"', 1072, 1448],
+  ['kobo-libra-c', 'Kobo', 'Kobo Libra Colour', '7"', 1264, 1680, 1],
+  ['kobo-clara-c', 'Kobo', 'Kobo Clara Colour', '6"', 1072, 1448, 1],
+  ['kobo-libra', 'Kobo', 'Kobo Libra 2 / Libra H2O', '7"', 1264, 1680],
+  ['kobo-sage', 'Kobo', 'Kobo Sage', '8"', 1440, 1920],
+  ['kobo-elipsa', 'Kobo', 'Kobo Elipsa 2E', '10.3"', 1404, 1872],
+  ['boox-palma', 'Boox', 'Boox Palma / Palma 2', '6.13"', 824, 1648],
+  ['boox-go7', 'Boox', 'Boox Go 7 / Page / Leaf', '7"', 1264, 1680],
+  ['boox-go7-c', 'Boox', 'Boox Go Color 7', '7"', 1264, 1680, 1],
+  ['boox-go6', 'Boox', 'Boox Go 6', '6"', 1072, 1448],
+  ['boox-air', 'Boox', 'Boox Note Air 2 / Air 3', '10.3"', 1404, 1872],
+  ['boox-go10', 'Boox', 'Boox Go 10.3 / Tab Ultra / Note Air 3C', '10.3"', 1860, 2480],
+  ['pb-verse', 'PocketBook', 'PocketBook Verse Pro / Touch HD 3', '6"', 1072, 1448],
+  ['pb-era', 'PocketBook', 'PocketBook Era', '7"', 1264, 1680],
+  ['pb-inkpad', 'PocketBook', 'PocketBook InkPad 4 / InkPad Lite', '7.8"', 1404, 1872],
+  ['pb-era-c', 'PocketBook', 'PocketBook Era Color', '7"', 1264, 1680, 1],
+  ['pb-verse-c', 'PocketBook', 'PocketBook Verse Pro Color', '6"', 1072, 1448, 1],
+  ['pb-inkpad-c', 'PocketBook', 'PocketBook InkPad Color 3', '7.8"', 1404, 1872, 1],
+  ['tolino-shine', 'Tolino', 'Tolino Shine 4 / 5', '6"', 1072, 1448],
+  ['tolino-vision', 'Tolino', 'Tolino Vision 6', '7"', 1264, 1680],
+  ['tolino-epos', 'Tolino', 'Tolino Epos 3', '8"', 1440, 1920],
+  ['reeder-6-300', 'Reeder', 'Reeder · 6" 300 ppi', '6"', 1072, 1448],
+  ['reeder-6-212', 'Reeder', 'Reeder · 6" 212 ppi', '6"', 758, 1024],
+  ['reeder-7-300', 'Reeder', 'Reeder · 7" 300 ppi', '7"', 1264, 1680],
+  ['reeder-78', 'Reeder', 'Reeder · 7.8" / 10.3"', '7.8"–10.3"', 1404, 1872],
+  ['reeder-6-167', 'Reeder', 'Reeder · 6" 167 ppi', '6"', 600, 800],
+  ['custom', '', 'Özel boyut', '', 0, 0]
+].map(([id, brand, name, inch, w, h, color]) => ({ id, brand, name, inch, w, h, color: !!color }));
+const devById = id => DEVICES.find(d => d.id === id);
+const DEF_DEV = 'reeder-6-300';
+const LEGACY_PRESET = ['reeder-6-300', 'reeder-6-212', 'reeder-6-167', 'reeder-7-300', 'reeder-78', 'custom'];
+{
+  const groups = [...new Set(DEVICES.map(d => d.brand))];
+  $('#preset').innerHTML = groups.map(g => {
+    const items = DEVICES.filter(d => d.brand === g).map(d => `<option value="${d.id}">${esc(d.name)}${d.color ? ' · renkli' : ''}</option>`).join('');
+    return g ? `<optgroup label="${esc(g)}">${items}</optgroup>` : items;
+  }).join('');
+  $('#preset').value = DEF_DEV;
+}
+const XFER = {
+  Reeder: "Reeder'ı USB ile bilgisayara bağla, oluşan .epub dosyasını cihazın kitap klasörüne kopyala ve cihazı güvenli çıkar. Kitap kütüphanede kapağıyla görünür.",
+  Kindle: "Kindle, USB ile kopyalanan EPUB'u açmaz. Dosyayı Send to Kindle ile gönder: masaüstü/telefon uygulaması, amazon.com/sendtokindle ya da Kindle e-posta adresin (e-postada sınır 50 MB). Amazon kitabı dönüştürüp cihazına yollar; sabit sayfalı manga EPUB'larında sonuç her zaman kusursuz olmayabilir.",
+  Kobo: "Kobo'yu USB ile bağla, .epub dosyasını cihazın ana klasörüne (ya da içinde bir klasöre) kopyala ve güvenli çıkar. Kobo kitabı kendiliğinden içe aktarır.",
+  PocketBook: "PocketBook'u USB ile bağla, .epub dosyasını Books klasörüne kopyala ve güvenli çıkar. İstersen PocketBook Cloud ya da Send-to-PocketBook e-postasıyla da gönderebilirsin.",
+  Boox: "Boox'u USB ile bağla ve .epub'u Books klasörüne kopyala ya da BooxDrop / Send2Boox ile kablosuz gönder. Kitap NeoReader ile açılır.",
+  Tolino: "Tolino'yu USB ile bağla, .epub dosyasını cihaza kopyala ve güvenli çıkar; ya da tolino bulutuna yükle, cihaz eşitlediğinde iner.",
+  '': "Cihazını USB ile bilgisayara bağla, .epub dosyasını kitap klasörüne kopyala ve güvenli çıkar."
+};
+function curDevice() { return devById($('#preset').value) || devById(DEF_DEV); }
+function syncDevice(fromUser) {
+  const d = curDevice(), custom = d.id === 'custom';
+  $('#customWH').hidden = !custom;
+  $('#kepubRow').hidden = d.brand !== 'Kobo';
+  $('#colorRow').hidden = !(d.color || custom);
+  if (fromUser && !custom) $('#keepColor').checked = d.color;
+  $('#device').dataset.brand = d.brand || 'e-okuyucu';
+  $('#devInfo').textContent = custom ? 'Cihazın ekran çözünürlüğünü dikey (portre) olarak gir.' : `${d.inch} · ${d.w} × ${d.h} px${d.color ? ' · renkli ekran' : ''}`;
+  $('#xferTitle').textContent = d.brand ? `${d.brand} cihazına aktarma` : 'Cihaza aktarma';
+  $('#xferText').textContent = XFER[d.brand] ?? XFER[''];
+}
+
+const state = { mode: 'book', files: [], pvIndex: 0, busy: false, cancel: false, results: [] };
+let uid = 0;
+
+/* ---------- ayarlar ---------- */
+const KEY = 'reeder-epub-v1';
+function saveSettings() {
+  try { localStorage.setItem(KEY, JSON.stringify(currentSettings())); } catch (e) {}
+}
+function applySettings(o) {
+  document.querySelectorAll('[data-keep]').forEach(el => { if (o[el.id] === undefined) return; if (el.type === 'checkbox') el.checked = o[el.id]; else el.value = o[el.id]; });
+  // eski sürümde cihaz sıra numarasıyla saklanıyordu
+  if (!devById($('#preset').value)) $('#preset').value = LEGACY_PRESET[+o.preset] || DEF_DEV;
+  if (o.mode) setMode(o.mode, true);
+}
+function loadSettings() {
+  let o = null; try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (o) applySettings(o);
+}
+function currentSettings() {
+  const o = { mode: state.mode };
+  document.querySelectorAll('[data-keep]').forEach(el => o[el.id] = el.type === 'checkbox' ? el.checked : el.value);
+  return o;
+}
+
+/* ---------- profiller ---------- */
+const PKEY = 'reeder-epub-profiles';
+const readProfiles = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch (e) { return {}; } };
+const writeProfiles = p => { try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch (e) {} };
+function renderProfiles(sel) {
+  const p = readProfiles(), names = Object.keys(p).sort(natural);
+  $('#profSel').innerHTML = `<option value="">${names.length ? '— Kayıtlı profil seç —' : '— Henüz profil yok —'}</option>` + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('#profSel').value = sel && p[sel] ? sel : '';
+  $('#profDel').disabled = !$('#profSel').value;
+}
+function initProfiles() {
+  renderProfiles();
+  $('#profSel').addEventListener('change', () => {
+    const n = $('#profSel').value; $('#profDel').disabled = !n; if (!n) return;
+    const o = readProfiles()[n]; if (!o) return;
+    applySettings(o); syncOutputs(); saveSettings(); schedulePreview();
+    $('#profName').value = n;
+  });
+  $('#profSave').onclick = () => {
+    const n = $('#profName').value.trim() || `${curDevice().name} · ${state.mode === 'manga' ? 'Manga' : 'Kitap'}`;
+    const p = readProfiles(); p[n] = currentSettings(); writeProfiles(p); renderProfiles(n); $('#profName').value = n;
+  };
+  $('#profDel').onclick = () => {
+    const n = $('#profSel').value; if (!n) return;
+    const p = readProfiles(); delete p[n]; writeProfiles(p); renderProfiles(); $('#profName').value = '';
+  };
+}
+function opts() {
+  const p = curDevice(), custom = p.id === 'custom';
+  const tw = p.w || Math.max(300, Math.min(3000, +$('#w').value || 1072));
+  const th = p.h || Math.max(400, Math.min(4000, +$('#h').value || 1448));
+  return {
+    title: $('#title').value.trim(), author: $('#author').value.trim(), lang: $('#lang').value,
+    tw, th, brand: p.brand, color: (p.color || custom) && $('#keepColor').checked, pstyle: $('#pstyle').value, justify: $('#justify').checked, detect: $('#detect').checked, cover: $('#cover').value,
+    rtl: $('#dir').value === 'rtl', spread: $('#spread').value, gamma: +$('#gamma').value, quality: +$('#quality').value / 100,
+    panels: $('#panels').value, crop: $('#crop').checked, auto: $('#auto').checked, q16: $('#q16').checked, fill: $('#fill').checked, webtoon: $('#webtoon').checked,
+    sharp: +$('#sharp').value / 100, cols: $('#cols').checked, review: $('#review').checked, ocr: !!window.desk && $('#ocr').checked,
+    kepub: p.brand === 'Kobo' && state.mode === 'book' && $('#kepub').checked,
+    series: $('#series').value.trim(), seriesIdx: $('#seriesIdx').value.trim(),
+    separate: $('#separate').checked
+  };
+}
+
+/* ---------- mod ---------- */
+const HINTS = {
+  book: ["PDF'teki metni çıkarır, satır sonlarını ve tirelemeyi onarır, sayfa numaralarını ve üst bilgileri atar, bölümleri bulur.", 'PDF · TXT · MD · HTML · EPUB'],
+  manga: ['Sayfaları gri tona çevirir, boş kenarları kırpar, çift sayfaları böler ve ekranına tam oturacak boyuta getirir. İnternetten indirdiğin kötü görünen EPUB\'ları da buraya at.', 'CBZ · CBR · ZIP · RAR · EPUB · PDF · JPG · PNG · WEBP']
+};
+function setMode(m, silent) {
+  state.mode = m;
+  document.body.className = m;
+  $('#tab-book').setAttribute('aria-selected', m === 'book');
+  $('#tab-manga').setAttribute('aria-selected', m === 'manga');
+  $('#modeHint').textContent = HINTS[m][0];
+  $('#acceptTxt').textContent = HINTS[m][1];
+  $('#fileIn').accept = m === 'book' ? '.pdf,.txt,.md,.markdown,.html,.htm,.xhtml,.epub' : '.cbz,.zip,.cbr,.rar,.epub,.pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp';
+  state.pvIndex = 0;
+  if (!silent) saveSettings();
+  updateGo(); schedulePreview();
+}
+$('#tab-book').onclick = () => setMode('book');
+$('#tab-manga').onclick = () => setMode('manga');
+
+/* ---------- dosyalar ---------- */
+function kindOf(n) {
+  n = n.toLowerCase();
+  if (n.endsWith('.pdf')) return 'pdf';
+  if (/\.(cbz|zip)$/.test(n)) return 'cbz';
+  if (n.endsWith('.epub')) return 'epub';
+  if (IMG_RE.test(n)) return 'img';
+  if (/\.(x?html?)$/.test(n)) return 'html';
+  if (/\.(cbr|rar)$/.test(n)) return 'cbr';
+  if (/\.(cb7|7z)$/.test(n)) return '7z';
+  return 'txt';
+}
+function addFiles(list) {
+  const arr = [...list].sort((a, b) => natural(a.name, b.name));
+  const bad = [];
+  for (const f of arr) {
+    const k = kindOf(f.name);
+    if (k === '7z' || (k === 'cbr' && !window.desk)) { bad.push(f.name); continue; }
+    state.files.push({ id: ++uid, file: f, name: f.name, kind: k, title: baseName(f.name) });
+  }
+  if (bad.length) showMsg(`Bu arşiv türü desteklenmiyor: ${bad.join(', ')}. Önce arşivi açıp ZIP (CBZ) olarak sıkıştır.`, true);
+  const visual = state.files.length && state.files.every(e => ['img', 'cbz', 'cbr'].includes(e.kind));
+  if (visual && state.mode === 'book') setMode('manga');
+  renderFiles(); state.pvIndex = 0; schedulePreview();
+}
+function renderFiles() {
+  $('#fileList').innerHTML = state.files.map((e, i) => `<li data-id="${e.id}">
+    <span class="kind">${e.kind === 'cbz' ? 'cbz' : e.kind}</span>
+    <span class="fname" title="${esc(e.name)}">${esc(e.name)}<small>${fmtSize(e.file.size)}</small></span>
+    <span class="row-btns">
+      <button class="ibtn" data-a="up" aria-label="Yukarı taşı" ${i ? '' : 'disabled'}>↑</button>
+      <button class="ibtn" data-a="down" aria-label="Aşağı taşı" ${i < state.files.length - 1 ? '' : 'disabled'}>↓</button>
+      <button class="ibtn" data-a="rm" aria-label="Kaldır">✕</button>
+    </span></li>`).join('');
+  if (!$('#title').value && state.files[0]) $('#title').placeholder = state.files[0].title;
+  updateGo();
+}
+$('#fileList').onclick = ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const id = +b.closest('li').dataset.id, i = state.files.findIndex(e => e.id === id);
+  const a = b.dataset.a, F = state.files;
+  if (a === 'rm') F.splice(i, 1);
+  if (a === 'up' && i > 0) [F[i - 1], F[i]] = [F[i], F[i - 1]];
+  if (a === 'down' && i < F.length - 1) [F[i + 1], F[i]] = [F[i], F[i + 1]];
+  state.pvIndex = 0; renderFiles(); schedulePreview();
+};
+$('#fileIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); if (!drop.contains(e.target) && e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
+
+function updateGo() {
+  const has = state.files.length > 0 || (state.mode === 'book' && $('#paste').value.trim().length > 0);
+  $('#go').disabled = !has || state.busy;
+}
+$('#paste').addEventListener('input', () => { updateGo(); schedulePreview(); });
+
+/* ---------- mesajlar ---------- */
+function showMsg(t, err, html) {
+  const d = document.createElement('div'); d.className = 'msg' + (err ? ' err' : '');
+  if (html) d.innerHTML = t; else d.textContent = t;
+  $('#msgs').append(d); return d;
+}
+function setProg(p, t) { $('#progress').hidden = false; $('#barI').style.width = Math.round(p * 100) + '%'; if (t) $('#status').textContent = (state.jobPre || '') + t; }
+
+/* ---------- kaynak açma ---------- */
+async function bitmap(blob) {
+  try { return await createImageBitmap(blob); }
+  catch (e) {
+    return await new Promise((res, rej) => { const u = URL.createObjectURL(blob); const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Görüntü okunamadı')); }; im.src = u; });
+  }
+}
+const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
+function joinPath(base, rel) {
+  rel = rel.split('#')[0]; try { rel = decodeURIComponent(rel); } catch (e) {}
+  if (/^[a-z][a-z0-9+.-]*:/i.test(rel)) return ''; // dış bağlantı (http:, data: …)
+  const segs =((rel.startsWith('/') ? '' : base) + rel.replace(/^\//, '')).split('/'); const out = [];
+  for (const s of segs) { if (s === '..') out.pop(); else if (s && s !== '.') out.push(s); }
+  return out.join('/');
+}
+async function readOpf(z) {
+  const cont = await z.file('META-INF/container.xml')?.async('text');
+  let opfPath = cont && (cont.match(/full-path\s*=\s*["']([^"']+)["']/) || [])[1];
+  if (!opfPath || !z.file(opfPath)) opfPath = Object.keys(z.files).find(n => n.toLowerCase().endsWith('.opf'));
+  if (!opfPath) throw new Error('EPUB içinde OPF bulunamadı');
+  const doc = new DOMParser().parseFromString(await z.file(opfPath).async('text'), 'application/xml');
+  const base = dirOf(opfPath), man = {};
+  for (const it of doc.getElementsByTagNameNS('*', 'item')) man[it.getAttribute('id')] = { href: joinPath(base, it.getAttribute('href') || ''), type: it.getAttribute('media-type') || '' };
+  const spine = [...doc.getElementsByTagNameNS('*', 'itemref')].map(r => man[r.getAttribute('idref')]).filter(Boolean);
+  return { man, spine };
+}
+async function epubImages(z) {
+  const { man, spine } = await readOpf(z); const out = [];
+  for (const m of spine) {
+    if (m.type.startsWith('image/')) { out.push(m.href); continue; }
+    const f = z.file(m.href); if (!f) continue;
+    const txt = await f.async('text'), d = dirOf(m.href);
+    const re = /<(?:img|image|svg:image)\b[^>]*?\s(?:src|xlink:href|href)\s*=\s*["']([^"']+)["']/gi; let mm;
+    while ((mm = re.exec(txt))) out.push(joinPath(d, mm[1]));
+  }
+  let list = [...new Set(out.filter(p => z.file(p) && IMG_RE.test(p)))];
+  if (!list.length) list = Object.values(man).filter(m => m.type.startsWith('image/') && z.file(m.href)).map(m => m.href).sort(natural);
+  return list;
+}
+async function openPdf(e) {
+  if (!window.pdfjsLib) throw new Error('PDF kütüphanesi yüklenemedi');
+  if (!e.pdf) e.pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await e.file.arrayBuffer()) }).promise;
+  return e.pdf;
+}
+async function openSource(e) {
+  if (e.src) return e.src;
+  let src;
+  if (e.kind === 'img') src = { count: 1, get: () => bitmap(e.file) };
+  else if (e.kind === 'cbr') {
+    let list;
+    try { list = await window.desk.unrar(await e.file.arrayBuffer()); }
+    catch (err) { throw new Error(`${e.name}: ${ipcErr(err)}`); }
+    src = { count: list.length, get: i => bitmap(new Blob([list[i].data])) };
+  }
+  else if (e.kind === 'cbz' || e.kind === 'epub') {
+    const z = await JSZip.loadAsync(e.file);
+    const names = e.kind === 'cbz'
+      ? Object.keys(z.files).filter(n => !z.files[n].dir && IMG_RE.test(n) && !/(^|\/)(__MACOSX|\.)/.test(n)).sort(natural)
+      : await epubImages(z);
+    src = { count: names.length, get: async i => bitmap(await z.file(names[i]).async('blob')) };
+  } else if (e.kind === 'pdf') {
+    const pdf = await openPdf(e);
+    src = { count: pdf.numPages, get: i => renderPdfPage(pdf, i + 1, opts().th) };
+  } else throw new Error(`${e.name}: manga modunda kullanılamaz`);
+  e.src = src; return src;
+}
+async function renderPdfPage(pdf, n, th) {
+  const page = await pdf.getPage(n);
+  const v1 = page.getViewport({ scale: 1 });
+  const scale = Math.min(4, Math.max(1, th * 1.6 / v1.height));
+  const vp = page.getViewport({ scale });
+  const c = mk(Math.ceil(vp.width), Math.ceil(vp.height)), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: x, viewport: vp }).promise;
+  page.cleanup(); return c;
+}
+
+/* ---------- görüntü işleme ---------- */
+function grayCanvas(src, color) {
+  let w = src.width, h = src.height; const m = Math.max(w, h), MAX = 3200;
+  if (m > MAX) { const s = MAX / m; w = Math.round(w * s); h = Math.round(h * s); }
+  const c = mk(w, h), x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(src, 0, 0, w, h);
+  const id = x.getImageData(0, 0, w, h), d = id.data, g = new Uint8Array(w * h);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) { const v = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; g[j] = v; if (!color) d[i] = d[i + 1] = d[i + 2] = v; }
+  if (!color) x.putImageData(id, 0, 0);
+  return { c, g, w, h };
+}
+function findCrop(g, w, h) {
+  const s = [], sx = Math.max(1, w >> 6), sy = Math.max(1, h >> 6);
+  for (let x = 0; x < w; x += sx) s.push(g[x], g[(h - 1) * w + x]);
+  for (let y = 0; y < h; y += sy) s.push(g[y * w], g[y * w + w - 1]);
+  s.sort((a, b) => a - b); const bg = s[s.length >> 1];
+  const T = 48, rt = Math.max(2, w * 0.005), ct = Math.max(2, h * 0.005), lim = 0.22;
+  let top = 0, bot = h - 1, lef = 0, rig = w - 1;
+  const rowHas = y => { let n = 0; const o = y * w; for (let x = 0; x < w; x++) if (Math.abs(g[o + x] - bg) > T && ++n > rt) return true; return false; };
+  const colHas = x => { let n = 0; for (let y = top; y <= bot; y++) if (Math.abs(g[y * w + x] - bg) > T && ++n > ct) return true; return false; };
+  while (top < h * lim && !rowHas(top)) top++;
+  while (bot > h * (1 - lim) && !rowHas(bot)) bot--;
+  while (lef < w * lim && !colHas(lef)) lef++;
+  while (rig > w * (1 - lim) && !colHas(rig)) rig--;
+  const px = Math.round(w * 0.008), py = Math.round(h * 0.008);
+  lef = Math.max(0, lef - px); top = Math.max(0, top - py); rig = Math.min(w - 1, rig + px); bot = Math.min(h - 1, bot + py);
+  return { x: lef, y: top, w: rig - lef + 1, h: bot - top + 1, bg };
+}
+function regionsOf(r, o) {
+  if (o.webtoon && r.h / r.w > 2.2) {
+    const ch = r.w * o.th / o.tw, n = Math.ceil(r.h / ch - 0.08), step = r.h / n;
+    return Array.from({ length: n }, (_, i) => ({ x: r.x, y: Math.round(r.y + i * step), w: r.w, h: Math.round(step) }));
+  }
+  if (r.w > r.h * 1.05) {
+    if (o.spread === 'split') { const hw = Math.floor(r.w / 2); const L = { x: r.x, y: r.y, w: hw, h: r.h }, R = { x: r.x + hw, y: r.y, w: r.w - hw, h: r.h }; return o.rtl ? [R, L] : [L, R]; }
+    if (o.spread === 'rotate') return [{ ...r, rot: true }];
+  }
+  return [r];
+}
+function levels(x, w, h, o) {
+  const id = x.getImageData(0, 0, w, h), d = id.data, hist = new Uint32Array(256);
+  if (o.color) for (let i = 0; i < d.length; i += 4) hist[(d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8]++;
+  else for (let i = 0; i < d.length; i += 4) hist[d[i]]++;
+  let lo = 0, hi = 255;
+  if (o.auto) {
+    const n = w * h, a = n * 0.004, b = n * 0.996; let acc = 0, gotLo = false;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (!gotLo && acc > a) { lo = v; gotLo = true; } if (acc >= b) { hi = v; break; } }
+    lo = Math.min(lo, 70); hi = Math.max(hi, 185); if (hi - lo < 40) { lo = 0; hi = 255; }
+  }
+  const lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) { let t = (v - lo) / (hi - lo); t = t < 0 ? 0 : t > 1 ? 1 : t; t = Math.pow(t, o.gamma); if (o.q16) t = Math.round(t * 15) / 15; lut[v] = Math.round(t * 255); }
+  if (o.color) for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+  else for (let i = 0; i < d.length; i += 4) { const v = lut[d[i]]; d[i] = d[i + 1] = d[i + 2] = v; }
+  x.putImageData(id, 0, 0);
+}
+// bulanıklaştırma maskesiyle keskinleştirme (unsharp mask); küçük e-ink ekranda çizgiler ve yazılar netleşir
+function sharpen(x, cv, w, h, amt) {
+  const b = mk(w, h), bx = b.getContext('2d', { willReadFrequently: true });
+  bx.drawImage(cv, 0, 0);
+  bx.filter = `blur(${Math.max(0.7, Math.min(w, h) / 1300).toFixed(2)}px)`; bx.drawImage(cv, 0, 0);
+  const s = x.getImageData(0, 0, w, h), d = s.data, bl = bx.getImageData(0, 0, w, h).data, k = amt * 1.5;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] += (d[i] - bl[i]) * k; d[i + 1] += (d[i + 1] - bl[i + 1]) * k; d[i + 2] += (d[i + 2] - bl[i + 2]) * k;
+  }
+  x.putImageData(s, 0, 0);
+}
+// Panel bulma: sayfayı paneller arasındaki boş şeritlerden (oluk) özyinelemeli olarak keser (XY-cut).
+// Önce yatay şeritler (yukarıdan aşağı), sonra her şerit içinde sütunlar (manga'da sağdan sola).
+function detectPanels(g, W, r, bg, rtl) {
+  const T = 48, ink = v => (v > bg ? v - bg : bg - v) > T;
+  const profile = (q, axis) => {
+    const n = axis === 'y' ? q.h : q.w, p = new Uint32Array(n);
+    if (axis === 'y') for (let i = 0; i < q.h; i++) { const o = (q.y + i) * W + q.x; let c = 0; for (let x = 0; x < q.w; x++) if (ink(g[o + x])) c++; p[i] = c; }
+    else for (let y = 0; y < q.h; y++) { const o = (q.y + y) * W + q.x; for (let i = 0; i < q.w; i++) if (ink(g[o + i])) p[i]++; }
+    return p;
+  };
+  // boş kenarları at
+  const trim = q => {
+    const py = profile(q, 'y'), px = profile(q, 'x'), ty = q.w * 0.004, tx = q.h * 0.004;
+    let a = 0, b = q.h - 1, c = 0, d = q.w - 1;
+    while (a < b && py[a] <= ty) a++; while (b > a && py[b] <= ty) b--;
+    while (c < d && px[c] <= tx) c++; while (d > c && px[d] <= tx) d--;
+    return { x: q.x + c, y: q.y + a, w: d - c + 1, h: b - a + 1 };
+  };
+  const segments = (q, axis) => {
+    const len = axis === 'y' ? q.h : q.w, other = axis === 'y' ? q.w : q.h, p = profile(q, axis);
+    const thr = other * 0.004, minGap = Math.max(3, Math.round(Math.max(r.w, r.h) * 0.006));
+    let segs = [], start = -1, gap = 0;
+    for (let i = 0; i <= len; i++) {
+      const empty = i === len || p[i] <= thr;
+      if (!empty) { if (start < 0) start = i; gap = 0; continue; }
+      gap++;
+      if (start >= 0 && (gap >= minGap || i === len)) { segs.push([start, i - gap + 1]); start = -1; }
+    }
+    // çok ince parçaları (sayfa numarası, taşan balon) komşusuna kat
+    const minLen = (axis === 'y' ? r.h : r.w) * 0.08, tiny = (axis === 'y' ? r.h : r.w) * 0.035;
+    // kenardaki küçücük parça (sayfa numarası, imza) panel değildir
+    while (segs.length > 1 && segs[0][1] - segs[0][0] < tiny) segs.shift();
+    while (segs.length > 1 && segs[segs.length - 1][1] - segs[segs.length - 1][0] < tiny) segs.pop();
+    while (segs.length > 1) {
+      const k = segs.findIndex(s => s[1] - s[0] < minLen); if (k < 0) break;
+      const j = k === 0 ? 1 : k === segs.length - 1 ? k - 1 : (segs[k][0] - segs[k - 1][1] <= segs[k + 1][0] - segs[k][1] ? k - 1 : k + 1);
+      const m = [Math.min(segs[k][0], segs[j][0]), Math.max(segs[k][1], segs[j][1])];
+      segs.splice(Math.min(k, j), 2, m);
+    }
+    return segs.map(([a, b]) => axis === 'y' ? { x: q.x, y: q.y + a, w: q.w, h: b - a } : { x: q.x + a, y: q.y, w: b - a, h: q.h });
+  };
+  const split = (q, depth) => {
+    if (depth > 5 || q.w < 8 || q.h < 8) return [q];
+    const rows = segments(q, 'y');
+    if (rows.length > 1) return rows.flatMap(s => split(s, depth + 1));
+    let cols = segments(q, 'x');
+    if (cols.length > 1) { if (rtl) cols = cols.reverse(); return cols.flatMap(s => split(s, depth + 1)); }
+    return [trim(q)];
+  };
+  const out = split(r, 0).filter(q => q.w * q.h > r.w * r.h * 0.015);
+  if (out.length < 2 || out.length > 14) return null;
+  const px = Math.round(Math.max(r.w, r.h) * 0.006);
+  return out.map(q => { const x = Math.max(r.x, q.x - px), y = Math.max(r.y, q.y - px); return { x, y, w: Math.min(r.x + r.w, q.x + q.w + px) - x, h: Math.min(r.y + r.h, q.y + q.h + px) - y }; });
+}
+function renderRegion(c, r, o, bg, boxes) {
+  const rot = !!r.rot, ew = rot ? r.h : r.w, eh = rot ? r.w : r.h;
+  const s = Math.min(o.tw / ew, o.th / eh, 2);
+  const dw = Math.max(1, Math.round(ew * s)), dh = Math.max(1, Math.round(eh * s));
+  const tw = rot ? dh : dw, th = rot ? dw : dh;
+  let src = c, sx = r.x, sy = r.y, sw = r.w, sh = r.h;
+  while (sw * 0.5 > tw && sh * 0.5 > th) {
+    const t = mk(Math.round(sw / 2), Math.round(sh / 2)), tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high';
+    tx.drawImage(src, sx, sy, sw, sh, 0, 0, t.width, t.height); src = t; sx = 0; sy = 0; sw = t.width; sh = t.height;
+  }
+  const d = mk(dw, dh), x = d.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high';
+  if (rot) { x.translate(dw / 2, dh / 2); x.rotate(o.rtl ? Math.PI / 2 : -Math.PI / 2); x.drawImage(src, sx, sy, sw, sh, -tw / 2, -th / 2, tw, th); x.setTransform(1, 0, 0, 1, 0, 0); }
+  else x.drawImage(src, sx, sy, sw, sh, 0, 0, dw, dh);
+  if (o.sharp > 0) sharpen(x, d, dw, dh, o.sharp);
+  levels(x, dw, dh, o);
+  if (boxes && !rot) {
+    // önizleme: bulunan panelleri numaralı çerçeveyle göster
+    const lw = Math.max(2, Math.round(Math.min(dw, dh) / 160)), fs = Math.max(14, Math.round(Math.min(dw, dh) / 14));
+    x.lineWidth = lw; x.font = `800 ${fs}px Archivo, Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    boxes.forEach((b, i) => {
+      const bx = (b.x - r.x) * s, by = (b.y - r.y) * s, bw = b.w * s, bh = b.h * s;
+      x.strokeStyle = '#e0245e'; x.strokeRect(bx + lw / 2, by + lw / 2, bw - lw, bh - lw);
+      const cx = bx + fs * 0.75, cy = by + fs * 0.75;
+      x.fillStyle = '#e0245e'; x.beginPath(); x.arc(cx, cy, fs * 0.6, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#fff'; x.fillText(String(i + 1), cx, cy + 1);
+    });
+  }
+  if (!o.fill) return d;
+  const f = mk(o.tw, o.th), fx = f.getContext('2d');
+  fx.fillStyle = bg; fx.fillRect(0, 0, o.tw, o.th);
+  fx.drawImage(d, Math.floor((o.tw - dw) / 2), Math.floor((o.th - dh) / 2));
+  return f;
+}
+// whole: bu sayfayı panellere bölme (kapak); outline: önizleme için panelleri çerçeveyle tek sayfada göster
+function processImage(src, o, whole, outline) {
+  const G = grayCanvas(src, o.color);
+  const k = findCrop(G.g, G.w, G.h);
+  const r = o.crop ? k : { x: 0, y: 0, w: G.w, h: G.h };
+  const bg = k.bg < 90 ? '#000' : '#fff';
+  const regs = regionsOf(r, o), sliced = o.webtoon && regs.length > 1 && r.h / r.w > 2.2;
+  const out = []; out.found = 0;
+  for (const rg of regs) {
+    const pn = o.panels && o.panels !== 'off' && !whole && !rg.rot && !sliced ? detectPanels(G.g, G.w, rg, k.bg, o.rtl) : null;
+    if (!pn) { out.push(renderRegion(G.c, rg, o, bg)); continue; }
+    out.found += pn.length;
+    if (outline) { out.push(renderRegion(G.c, rg, o, bg, pn)); continue; }
+    if (o.panels === 'both') out.push(renderRegion(G.c, rg, o, bg));
+    for (const p of pn) out.push(renderRegion(G.c, p, o, bg));
+  }
+  return out;
+}
+
+/* ---------- metin çıkarma ---------- */
+const CHAP = /^\s*(?:(?:\d+|[IVXLC]+)\s*[.\-–]?\s*)?(?:B[ÖO]L[ÜU]M|B[öo]l[üu]m|b[öo]l[üu]m|KISIM|Kısım|CHAPTER|Chapter|PART|Part|PROLOG|Prolog|Önsöz|ÖNSÖZ|EPİLOG|Epilog|Giriş|GİRİŞ|Sonsöz|SONSÖZ)(?=$|[\s.:\-–—])/;
+const isChap = s => s.length < 70 && CHAP.test(s);
+function joinLine(a, b) {
+  if (/[-‐]$/.test(a) && /^\p{Ll}/u.test(b)) return a.replace(/[-‐]$/, '') + b;
+  return a + ' ' + b;
+}
+function inlineMd(s) {
+  return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(“"])[*_](?!\s)(.+?)[*_](?=[\s.,;:!?)”"]|$)/g, '$1<em>$2</em>');
+}
+function textToBlocks(t, md) {
+  t = t.replace(/­/g, '');
+  const blank = /\n[ \t]*\n/.test(t);
+  const chunks = blank ? t.split(/\n[ \t]*\n+/) : t.split('\n');
+  const out = [];
+  for (const ch of chunks) {
+    let lines = ch.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    while (lines.length) {
+      const f = lines[0];
+      if (/^#{1,6}\s+/.test(f)) { out.push({ h: true, text: f.replace(/^#+\s+/, '') }); lines.shift(); continue; }
+      if (isChap(f)) { out.push({ h: true, text: f }); lines.shift(); continue; }
+      break;
+    }
+    if (!lines.length) continue;
+    const prevH = out.length && out[out.length - 1].h;
+    if (prevH && lines.length === 1 && lines[0].length < 60 && !/[.!?,;:…"”»]$/.test(lines[0])) { out.push({ h: true, text: lines[0] }); continue; }
+    const s = lines.reduce((a, b) => joinLine(a, b));
+    if (/^([*\-–—~#•·]\s*){3,}$/.test(s)) out.push({ sep: true });
+    else out.push({ text: s, md });
+  }
+  return out;
+}
+async function readText(f) {
+  const buf = await f.arrayBuffer();
+  let t = new TextDecoder('utf-8').decode(buf);
+  if ((t.match(/\uFFFD/g) || []).length > 3) { try { t = new TextDecoder('windows-1254').decode(buf); } catch (e) {} }
+  return t.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+}
+// İki sütunlu sayfada önce sol, sonra sağ sütunu sırala; sütunların üstünü kaplayan başlıklar başa gelir
+function orderColumns(items, x0, W) {
+  const byY = (a, b) => b.y - a.y || a.x - b.x;
+  if (items.length < 20 || !(W > 0)) return items.sort(byY);
+  const mid = x0 + W / 2, tol = W * 0.02, L = [], R = [], X = [];
+  for (const it of items) {
+    if (it.x + it.w <= mid + tol) L.push(it);
+    else if (it.x >= mid - tol) R.push(it);
+    else X.push(it);
+  }
+  const n = s => s.reduce((a, it) => a + it.s.length, 0), all = n(items);
+  if (n(L) < all * 0.25 || n(R) < all * 0.25 || n(X) > all * 0.12) return items.sort(byY);
+  const colTop = Math.max(...L.map(i => i.y), ...R.map(i => i.y));
+  const head = X.filter(i => i.y >= colTop - 2).sort(byY), tail = X.filter(i => i.y < colTop - 2).sort(byY);
+  return [...head, ...L.sort(byY), ...R.sort(byY), ...tail];
+}
+async function pdfBlocks(pdf, onProg, cols) {
+  const pages = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    if (state.cancel) throw new Error('İptal edildi');
+    const page = await pdf.getPage(p), tc = await page.getTextContent();
+    let items = tc.items.filter(it => it.str && it.str.trim().length).map(it => ({ s: it.str, x: it.transform[4], y: it.transform[5], h: Math.hypot(it.transform[2], it.transform[3]) || it.height || 10, w: it.width || 0 }));
+    if (cols) { const v = page.view; items = orderColumns(items, v[0], v[2] - v[0]); }
+    else items.sort((a, b) => b.y - a.y || a.x - b.x);
+    const lines = [];
+    for (const it of items) {
+      const L = lines[lines.length - 1];
+      if (L && Math.abs(L.y - it.y) < Math.max(L.h, it.h) * 0.5) { L.items.push(it); L.h = Math.max(L.h, it.h); }
+      else lines.push({ y: it.y, h: it.h, items: [it] });
+    }
+    for (const L of lines) {
+      L.items.sort((a, b) => a.x - b.x); let t = '', end = null;
+      for (const it of L.items) { if (end !== null && it.x - end > L.h * 0.18 && !/\s$/.test(t) && !/^\s/.test(it.s)) t += ' '; t += it.s; end = it.x + it.w; }
+      L.text = t.replace(/­/g, '').replace(/\s+/g, ' ').trim(); L.x = L.items[0].x; L.end = end;
+    }
+    pages.push(lines.filter(l => l.text)); page.cleanup(); onProg(p, pdf.numPages);
+    if (p % 5 === 0) await tick();
+  }
+  const N = pages.length, chars = pages.reduce((a, ls) => a + ls.reduce((b, l) => b + l.text.length, 0), 0);
+  if (chars < N * 40) return { scanned: true, blocks: [] };
+  // üst/alt bilgi ve sayfa numarası temizliği
+  const norm = s => s.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
+  const freq = {};
+  pages.forEach(ls => { new Set([...ls.slice(0, 2), ...ls.slice(-2)].map(l => norm(l.text))).forEach(k => freq[k] = (freq[k] || 0) + 1); });
+  const pageNo = /^[\s\-–—|]*(?:sayfa|page|s\.)?\s*\d{1,4}\s*(?:\/\s*\d{1,4})?[\s\-–—|]*$/i;
+  pages.forEach(ls => {
+    const idx = new Set([0, 1, ls.length - 2, ls.length - 1].filter(i => i >= 0 && i < ls.length));
+    idx.forEach(i => { const l = ls[i]; if (pageNo.test(l.text) || (N >= 4 && freq[norm(l.text)] >= Math.max(3, N * 0.3))) l.drop = true; });
+  });
+  const all = pages.flat().filter(l => !l.drop);
+  const medSize = median(all.map(l => l.h)) || 10;
+  const gaps = [];
+  pages.forEach(ls => { for (let i = 1; i < ls.length; i++) { const g = ls[i - 1].y - ls[i].y; if (g > 0 && g < medSize * 4) gaps.push(g); } });
+  const medGap = median(gaps) || medSize * 1.3;
+  const blocks = []; let cur = null, prev = null;
+  for (const ls of pages) {
+    const kept = ls.filter(l => !l.drop);
+    const left = pct(kept.filter(l => l.text.length > 15).map(l => l.x), 0.1) ?? 0;
+    const right = pct(kept.map(l => l.end), 0.9) ?? 0;
+    let prevY = null;
+    for (const l of kept) {
+      const big = l.h > medSize * 1.25 && /\p{L}{2,}/u.test(l.text);
+      const isH = (big && l.text.length < 90 && !/[,;]$/.test(l.text)) || isChap(l.text);
+      if (isH) {
+        if (cur && cur.h && prev && prev.isH && Math.abs(prev.h - l.h) < 1 && prevY !== null && prevY - l.y < l.h * 2.2) cur.text += ' ' + l.text;
+        else { cur = { h: true, text: l.text }; blocks.push(cur); }
+      } else {
+        const gap = prevY === null ? null : prevY - l.y;
+        const indent = l.x - left > medSize * 0.9 && l.x - left < medSize * 8;
+        const prevShort = prev && !prev.isH && prev.end < (prev.right || right) - medSize * 3 && /[.!?:…"”»)\]]$/.test(prev.text);
+        const newP = !cur || cur.h || (gap !== null && gap > medGap * 1.5) || indent || prevShort;
+        if (newP) { cur = { text: l.text }; blocks.push(cur); } else cur.text = joinLine(cur.text, l.text);
+      }
+      l.isH = isH; l.right = right; prev = l; prevY = l.y;
+    }
+  }
+  return { scanned: false, blocks };
+}
+// HTML temizleme
+const KEEP = { P: 'p', H1: 'h2', H2: 'h2', H3: 'h3', H4: 'h4', H5: 'h4', H6: 'h4', EM: 'em', I: 'em', CITE: 'em', STRONG: 'strong', B: 'strong', BLOCKQUOTE: 'blockquote', UL: 'ul', OL: 'ol', LI: 'li', SUP: 'sup', SUB: 'sub', PRE: 'pre', DD: 'p', DT: 'p' };
+const SKIP = new Set(['SCRIPT', 'STYLE', 'HEAD', 'NAV', 'SVG', 'IMG', 'IMAGE', 'TITLE', 'NOSCRIPT', 'IFRAME', 'OBJECT', 'VIDEO', 'AUDIO', 'FORM', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
+const BLOCKSEL = 'p,div,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,li,table,section,article,pre,header,footer,main,aside,figure,dl';
+function sanitize(node) {
+  let out = '';
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) { out += esc(n.nodeValue.replace(/­/g, '').replace(/\s+/g, ' ')); continue; }
+    if (n.nodeType !== 1) continue;
+    const tag = (n.localName || '').toUpperCase();
+    if (SKIP.has(tag)) continue;
+    if (tag === 'BR') { out += '<br/>'; continue; }
+    if (tag === 'HR') { out += '<p class="sep">* * *</p>'; continue; }
+    const inner = sanitize(n), k = KEEP[tag];
+    if (k) { if (inner.trim()) out += `<${k}>${inner.trim()}</${k}>`; }
+    else if (/^(DIV|SECTION|ARTICLE|MAIN|ASIDE|HEADER|FOOTER|FIGURE|FIGCAPTION|CENTER|TD|TH|DL|BODY|TABLE|TBODY|THEAD|TR)$/.test(tag)) {
+      if (n.querySelector(BLOCKSEL)) out += inner; else if (inner.trim()) out += `<p>${inner.trim()}</p>`;
+    } else out += inner;
+  }
+  return out;
+}
+const stripTags = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+function htmlToBody(text) { return new DOMParser().parseFromString(text, 'text/html').body; }
+
+/* ---------- bölümler ---------- */
+const PART_MAX = 90000;
+function newChapter(title, headed) { return { title, parts: [''], len: 0, headed }; }
+function pushHtml(ch, h) { if (ch.parts[ch.parts.length - 1].length > PART_MAX) ch.parts.push(''); ch.parts[ch.parts.length - 1] += h; ch.len += h.length; }
+function blocksToChapters(blocks, fallback, o) {
+  const out = []; let cur = null;
+  for (const b of blocks) {
+    if (b.h && o.detect) {
+      if (cur && cur.headed && cur.len === 0 && cur.title.length < 40 && !isChap(b.text)) { cur.title += ': ' + b.text; cur.parts[0] += `<p class="sub">${esc(b.text)}</p>`; continue; }
+      cur = newChapter(b.text, true); cur.parts[0] = `<h2>${esc(b.text)}</h2>`; out.push(cur); continue;
+    }
+    if (!cur) { cur = newChapter(fallback, false); out.push(cur); }
+    if (b.sep) pushHtml(cur, '<p class="sep">* * *</p>');
+    else if (b.h) pushHtml(cur, `<h3>${esc(b.text)}</h3>`);
+    else pushHtml(cur, `<p>${b.md ? inlineMd(b.text) : esc(b.text)}</p>`);
+  }
+  return out.filter(c => c.len > 0 || c.headed);
+}
+function htmlToChapters(html, fallback, o) {
+  const pieces = o.detect ? html.split(/(?=<h2>)/) : [html];
+  const out = [];
+  for (const p of pieces) {
+    if (!stripTags(p)) continue;
+    const m = p.match(/^<h2>([\s\S]*?)<\/h2>/);
+    const ch = newChapter(m ? stripTags(m[1]) || fallback : fallback, !!m);
+    const parts = p.split(/(?=<p>|<h3>|<blockquote>|<ul>|<ol>|<pre>)/);
+    for (const x of parts) pushHtml(ch, x);
+    out.push(ch);
+  }
+  return out;
+}
+async function epubChapters(e, o) {
+  const z = await JSZip.loadAsync(e.file); const { spine } = await readOpf(z); const out = []; let n = 0;
+  for (const m of spine) {
+    if (!/x?html/.test(m.type)) continue;
+    const f = z.file(m.href); if (!f) continue;
+    const body = htmlToBody(await f.async('text')); const html = sanitize(body);
+    if (stripTags(html).length < 20) continue;
+    n++;
+    const first = html.match(/<h[234]>([\s\S]*?)<\/h[234]>/);
+    const title = first ? stripTags(first[1]).slice(0, 80) : `${e.title} · ${n}`;
+    const ch = newChapter(title, true);
+    for (const x of html.split(/(?=<p>|<h2>|<h3>|<blockquote>|<ul>|<ol>|<pre>)/)) pushHtml(ch, x);
+    out.push(ch);
+  }
+  return out;
+}
+
+/* ---------- kapak ---------- */
+async function genCover(title, author, w, h) {
+  try { await document.fonts.load(`800 ${Math.round(w * 0.1)}px Archivo`); } catch (e) {}
+  const c = mk(w, h), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#141414'; x.fillRect(0, 0, w, Math.round(h * 0.64));
+  const pad = w * 0.09, maxW = w - pad * 2;
+  let size = w * 0.115, lines;
+  const wrap = () => { x.font = `800 ${size}px Archivo, Arial, sans-serif`; const words = title.split(/\s+/); lines = []; let line = '';
+    for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (x.measureText(t).width > maxW && line) { lines.push(line); line = wd; } else line = t; } if (line) lines.push(line); };
+  do { wrap(); size *= 0.9; } while ((lines.length > 6 || lines.some(l => x.measureText(l).width > maxW)) && size > w * 0.04);
+  size /= 0.9; x.font = `800 ${size}px Archivo, Arial, sans-serif`;
+  x.fillStyle = '#fff'; x.textBaseline = 'alphabetic';
+  const lh = size * 1.08; let y = h * 0.58 - (lines.length - 1) * lh;
+  for (const l of lines) { x.fillText(l, pad, y); y += lh; }
+  x.fillStyle = '#141414'; x.fillRect(pad, h * 0.70, w * 0.12, Math.max(4, h * 0.005));
+  if (author) { x.font = `600 ${w * 0.05}px Archivo, Arial, sans-serif`; x.fillText(author, pad, h * 0.70 + w * 0.09); }
+  return c;
+}
+function fitCover(src, w, h, color) {
+  const c = mk(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+  const s = Math.min(w / src.width, h / src.height); const dw = src.width * s, dh = src.height * s;
+  x.imageSmoothingQuality = 'high'; x.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  if (color) return c;
+  const id = x.getImageData(0, 0, w, h), d = id.data;
+  for (let i = 0; i < d.length; i += 4) { const v = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; d[i] = d[i + 1] = d[i + 2] = v; }
+  x.putImageData(id, 0, 0); return c;
+}
+
+/* ---------- EPUB yazımı ---------- */
+const XH = (lang, title, head, body) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}">
+<head><meta charset="UTF-8"/><title>${esc(title)}</title>${head}</head>
+<body>${body}</body></html>`;
+function bookCss(o) {
+  return `@charset "UTF-8";
+body{margin:0;padding:0}
+p{margin:0;line-height:1.4;${o.pstyle === 'space' ? 'text-indent:0;margin-bottom:.8em;' : 'text-indent:1.3em;'}${o.justify ? 'text-align:justify;-webkit-hyphens:auto;-epub-hyphens:auto;hyphens:auto;adobe-hyphenate:auto;' : 'text-align:left;'}}
+h2{font-size:1.45em;font-weight:bold;text-align:center;line-height:1.2;margin:2.2em 0 1.4em;page-break-before:always;break-before:page;-webkit-hyphens:none;hyphens:none}
+h3,h4{font-size:1.12em;font-weight:bold;text-align:center;margin:1.6em 0 .8em;page-break-after:avoid}
+h2+p,h3+p,h4+p,p.sep+p,p.sub+p{text-indent:0}
+p.sub{text-align:center;text-indent:0;font-style:italic;margin:-.6em 0 1.6em}
+p.sep{text-align:center;text-indent:0;margin:1em 0}
+blockquote{margin:1em 1.4em;font-style:italic}
+pre{white-space:pre-wrap;font-size:.9em}
+li{margin:.2em 0}
+.cover{margin:0;padding:0;text-align:center;height:100%}
+.cover img{height:100%;max-width:100%;max-height:100%}`;
+}
+const fixedCss = o => `@page{margin:0}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#fff}
+.pg{margin:0;padding:0;width:100%;height:100%;text-align:center}
+img{display:block;margin:0 auto;${o.fill ? 'width:100%;height:100%;object-fit:contain' : 'max-width:100%;max-height:100%;width:auto;height:auto'}}`;
+// Kobo kepub: her paragraf/başlık bir koboSpan içine alınır; Kobo okuma konumunu ve istatistikleri bunlarla tutar
+function kepubify(html, fi) {
+  let n = 0;
+  return html.replace(/<(p|h2|h3|h4)((?:\s[^>]*)?)>([\s\S]*?)<\/\1>/g, (m, t, a, inner) => `<${t}${a}><span class="koboSpan" id="kobo.${fi}.${++n}">${inner}</span></${t}>`);
+}
+function seriesMeta(b) {
+  if (!b.series) return '';
+  const idx = /^\d+(?:[.,]\d+)?$/.test(b.seriesIdx || '') ? b.seriesIdx.replace(',', '.') : '';
+  return `<meta property="belongs-to-collection" id="series">${esc(b.series)}</meta><meta refines="#series" property="collection-type">series</meta>${idx ? `<meta refines="#series" property="group-position">${idx}</meta>` : ''}<meta name="calibre:series" content="${esc(b.series)}"/>${idx ? `<meta name="calibre:series_index" content="${idx}"/>` : ''}`;
+}
+async function makeEpub(b, onProg) {
+  const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
+  const z = new JSZip(), O = 'OEBPS/', L = b.lang;
+  z.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+  z.file('META-INF/container.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+  const man = [], spine = [], toc = [];
+  const vp = `<meta name="viewport" content="width=${b.tw}, height=${b.th}"/><link rel="stylesheet" type="text/css" href="fixed.css"/>`;
+  if (b.fixed) {
+    z.file(O + 'fixed.css', fixedCss(b)); man.push('<item id="css" href="fixed.css" media-type="text/css"/>');
+    b.pages.forEach((p, i) => {
+      const n = String(i + 1).padStart(4, '0');
+      z.file(`${O}images/p${n}.jpg`, p.blob);
+      z.file(`${O}p${n}.xhtml`, XH(L, `${b.title} – ${i + 1}`, vp, `<div class="pg"><img src="images/p${n}.jpg" alt=""${b.fill ? ` width="${b.tw}" height="${b.th}"` : ''}/></div>`));
+      man.push(`<item id="i${n}" href="images/p${n}.jpg" media-type="image/jpeg"${i === 0 ? ' properties="cover-image"' : ''}/>`);
+      man.push(`<item id="p${n}" href="p${n}.xhtml" media-type="application/xhtml+xml"/>`);
+      spine.push(`<itemref idref="p${n}"${b.pages.length > 1 ? (i % 2 === (b.rtl ? 0 : 1) ? ' properties="page-spread-right"' : ' properties="page-spread-left"') : ''}/>`);
+      if (p.toc) toc.push({ title: p.toc, href: `p${n}.xhtml` });
+    });
+  } else {
+    z.file(O + 'style.css', bookCss(b)); man.push('<item id="css" href="style.css" media-type="text/css"/>');
+    const head = '<link rel="stylesheet" type="text/css" href="style.css"/>';
+    if (b.cover) {
+      z.file(O + 'images/cover.jpg', b.cover);
+      man.push('<item id="cover-img" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>');
+      z.file(O + 'cover.xhtml', XH(L, 'Kapak', head, '<div class="cover"><img src="images/cover.jpg" alt="Kapak"/></div>'));
+      man.push('<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>'); spine.push('<itemref idref="cover"/>');
+    }
+    let fi = 0;
+    b.chapters.forEach((ch, ci) => {
+      ch.parts.forEach((html, pi) => {
+        if (!html.trim()) return;
+        const n = String(++fi).padStart(4, '0');
+        const body = `<section epub:type="chapter">${b.kepub ? kepubify(html, fi) : html}</section>`;
+        z.file(`${O}c${n}.xhtml`, XH(L, ch.title, head, b.kepub ? `<div id="book-columns"><div id="book-inner">${body}</div></div>` : body));
+        man.push(`<item id="c${n}" href="c${n}.xhtml" media-type="application/xhtml+xml"/>`); spine.push(`<itemref idref="c${n}"/>`);
+        if (pi === 0) toc.push({ title: ch.title, href: `c${n}.xhtml` });
+      });
+    });
+  }
+  if (!toc.length) toc.push({ title: b.title, href: b.fixed ? 'p0001.xhtml' : (b.cover ? 'cover.xhtml' : 'c0001.xhtml') });
+  z.file(O + 'nav.xhtml', XH(L, 'İçindekiler', '', `<nav epub:type="toc" id="toc"><h1>İçindekiler</h1><ol>${toc.map(t => `<li><a href="${t.href}">${esc(t.title)}</a></li>`).join('')}</ol></nav>`));
+  man.push('<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>');
+  z.file(O + 'toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="urn:uuid:${id}"/><meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head>
+<docTitle><text>${esc(b.title)}</text></docTitle><navMap>${toc.map((t, i) => `<navPoint id="n${i + 1}" playOrder="${i + 1}"><navLabel><text>${esc(t.title)}</text></navLabel><content src="${t.href}"/></navPoint>`).join('')}</navMap></ncx>`);
+  man.push('<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>');
+  const modified = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const fixedMeta = b.fixed ? `<meta property="rendition:layout">pre-paginated</meta><meta property="rendition:orientation">portrait</meta><meta property="rendition:spread">none</meta><meta name="fixed-layout" content="true"/><meta name="original-resolution" content="${b.tw}x${b.th}"/><meta name="book-type" content="comic"/>${b.rtl ? '<meta name="primary-writing-mode" content="horizontal-rl"/>' : ''}` : '';
+  z.file(O + 'content.opf', `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${L}">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="bookid">urn:uuid:${id}</dc:identifier><dc:title>${esc(b.title)}</dc:title>${b.author ? `<dc:creator>${esc(b.author)}</dc:creator>` : ''}<dc:language>${L}</dc:language>
+<meta property="dcterms:modified">${modified}</meta><meta name="cover" content="${b.fixed ? 'i0001' : 'cover-img'}"/>${seriesMeta(b)}${fixedMeta}
+</metadata>
+<manifest>${man.join('\n')}</manifest>
+<spine toc="ncx"${b.fixed && b.rtl ? ' page-progression-direction="rtl"' : ''}>${spine.join('\n')}</spine>
+</package>`);
+  return z.generateAsync({ type: 'blob', mimeType: 'application/epub+zip', compression: 'DEFLATE', compressionOptions: { level: 6 } }, m => onProg && onProg(m.percent / 100));
+}
+
+/* ---------- dönüştürme akışları ---------- */
+async function buildManga(entries, o, title) {
+  const srcs = []; let total = 0;
+  for (const e of entries) {
+    if (!['img', 'cbz', 'cbr', 'epub', 'pdf'].includes(e.kind)) { showMsg(`${e.name} atlandı: manga modunda kullanılamaz.`, true); continue; }
+    setProg(0, `${e.name} açılıyor…`); const s = await openSource(e);
+    if (!s.count) { showMsg(`${e.name} içinde görüntü bulunamadı.`, true); continue; }
+    srcs.push([e, s]); total += s.count;
+  }
+  if (!total) throw new Error('İşlenecek sayfa bulunamadı');
+  const pages = []; let done = 0, lastImg = false;
+  for (const [e, s] of srcs) {
+    const tocTitle = e.kind === 'img' ? (lastImg ? null : 'Görseller') : e.title;
+    lastImg = e.kind === 'img'; let first = true;
+    for (let i = 0; i < s.count; i++) {
+      if (state.cancel) throw new Error('İptal edildi');
+      let bm;
+      try { bm = await s.get(i); }
+      catch (err) { showMsg(`${e.name}: ${i + 1}. sayfa okunamadı, atlandı.`, true); done++; continue; }
+      // kitabın ilk sayfası kapak olur; ayrı kapak seçilmediyse panellere bölünmez
+      const cs = processImage(bm, o, i === 0 && !pages.length && !state.coverFile); if (bm.close) bm.close();
+      for (const c of cs) { pages.push({ blob: await toBlob(c, o.quality), toc: first && entries.length > 1 && tocTitle ? tocTitle : null }); first = false; }
+      done++; setProg(done / total * 0.92, `Sayfa ${done} / ${total} işleniyor`);
+      await tick();
+    }
+  }
+  if (!pages.length) throw new Error('Hiçbir sayfa işlenemedi');
+  if (state.coverFile) {
+    try { const bm = await bitmap(state.coverFile); pages.unshift({ blob: await toBlob(fitCover(bm, o.tw, o.th, o.color), Math.max(o.quality, 0.85)), toc: null }); if (bm.close) bm.close(); }
+    catch (err) { showMsg('Kapak görseli okunamadı; ilk sayfa kapak olarak kullanıldı.', true); }
+  }
+  const blob = await makeEpub({ ...o, title, fixed: true, pages }, p => setProg(0.92 + p * 0.08, 'EPUB paketleniyor…'));
+  return { blob, info: `${pages.length} sayfa · ${o.tw}×${o.th}${o.color ? ' · renkli' : ''}`, thumbs: pages.slice(0, 6).map(p => p.blob) };
+}
+/* ---------- OCR: taranmış PDF'ten metin ---------- */
+const PAGE_NO = /^[\s\-–—|]*(?:sayfa|page|s\.)?\s*\d{1,4}\s*(?:\/\s*\d{1,4})?[\s\-–—|]*$/i;
+// OCR satırlarını paragraflara topla: kısa ve noktalı biten satır paragrafı bitirir, bölüm satırları ayrı kalır
+function ocrParas(lines) {
+  const med = median(lines.map(l => l.trim().length).filter(n => n > 20)) || 60;
+  const out = []; let cur = '';
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (!l) { if (cur) out.push(cur); cur = ''; continue; }
+    if (isChap(l)) { if (cur) out.push(cur); out.push(l); cur = ''; continue; }
+    cur = cur ? cur + '\n' + l : l;
+    if (/[.!?…:"”»]$/.test(l) && l.length < med * 0.8) { out.push(cur); cur = ''; }
+  }
+  if (cur) out.push(cur);
+  return out.join('\n\n');
+}
+async function ocrPdf(e, pdf, o) {
+  const lang = o.lang === 'tr' ? 'tur+eng' : 'eng';
+  let all = '';
+  for (let p = 1; p <= pdf.numPages; p++) {
+    if (state.cancel) throw new Error('İptal edildi');
+    setProg((p - 1) / pdf.numPages * 0.85, `${e.name}: metin tanınıyor (OCR), sayfa ${p} / ${pdf.numPages}${p === 1 ? ' · ilk sayfa biraz uzun sürer' : ''}`);
+    const c = await renderPdfPage(pdf, p, 1400);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    let t = '';
+    try { t = await window.desk.ocr(await blob.arrayBuffer(), lang); }
+    catch (err) { throw new Error('Metin tanıma başarısız: ' + ipcErr(err)); }
+    const lines = t.replace(/\r/g, '').split('\n');
+    while (lines.length && (!lines[0].trim() || PAGE_NO.test(lines[0]))) lines.shift();
+    while (lines.length && (!lines[lines.length - 1].trim() || PAGE_NO.test(lines[lines.length - 1]))) lines.pop();
+    const page = ocrParas(lines); if (!page) continue;
+    // önceki sayfa cümle ortasında bittiyse paragrafı sürdür
+    all += all ? (/[.!?…:"”»)]\s*$/.test(all) ? '\n\n' : '\n') + page : page;
+    await tick();
+  }
+  return all;
+}
+
+/* ---------- bölüm düzenleyici ---------- */
+function reviewChapters(chs, title) {
+  return new Promise((resolve, reject) => {
+    const box = $('#chapEdit'), list = chs.map(c => ({ ...c, parts: [...c.parts] }));
+    const close = () => { box.hidden = true; box.innerHTML = ''; box.onclick = box.oninput = null; state.reviewReject = null; };
+    const render = () => {
+      box.innerHTML = `<h3>${esc(title)} · ${list.length} bölüm</h3><p class="mutetxt">Başlıkları düzelt, gereksiz bölümleri sil, yanlışlıkla bölünmüş bölümleri öncekiyle birleştir.</p>
+      <ol>${list.map((c, i) => `<li data-i="${i}"><input type="text" value="${esc(c.title)}" aria-label="${i + 1}. bölüm başlığı">
+        <button class="ibtn" data-a="merge" title="Öncekiyle birleştir" aria-label="Öncekiyle birleştir" ${i ? '' : 'disabled'}>⤒</button>
+        <button class="ibtn" data-a="rm" title="Sil" aria-label="Sil" ${list.length > 1 ? '' : 'disabled'}>✕</button>
+        <small>${Math.max(1, Math.round(c.len / 1000))} bin karakter · ${esc(stripTags(c.parts[0].replace(/^<h2>[\s\S]*?<\/h2>/, '')).slice(0, 90))}…</small></li>`).join('')}</ol>
+      <div class="go"><button class="primary" data-a="ok">Devam et, EPUB oluştur</button><button class="ghost" data-a="cancel">Vazgeç</button></div>`;
+    };
+    box.oninput = ev => { const li = ev.target.closest('li'); if (li) list[+li.dataset.i].title = ev.target.value; };
+    box.onclick = ev => {
+      const b = ev.target.closest('button'); if (!b) return;
+      const a = b.dataset.a, i = b.closest('li') ? +b.closest('li').dataset.i : -1;
+      if (a === 'merge' && i > 0) {
+        const cur = list[i], prev = list[i - 1];
+        cur.parts[0] = cur.parts[0].replace(/^<h2>([\s\S]*?)<\/h2>/, '<h3>$1</h3>');
+        prev.parts.push(...cur.parts); prev.len += cur.len; list.splice(i, 1); render();
+      } else if (a === 'rm' && list.length > 1) { list.splice(i, 1); render(); }
+      else if (a === 'ok') {
+        for (const c of list) {
+          c.title = c.title.trim() || title;
+          if (c.headed) c.parts[0] = c.parts[0].replace(/^<h2>[\s\S]*?<\/h2>/, `<h2>${esc(c.title)}</h2>`);
+        }
+        close(); resolve(list);
+      } else if (a === 'cancel') { close(); reject(new Error('İptal edildi')); }
+    };
+    state.reviewReject = () => { close(); reject(new Error('İptal edildi')); };
+    render(); box.hidden = false; setProg(0.86, 'Bölümleri gözden geçir, sonra “Devam et”e bas.');
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+async function buildBook(entries, paste, o, title) {
+  let chapters = []; let coverSrc = null; const scanned = [];
+  for (const e of entries) {
+    setProg(0, `${e.name} okunuyor…`);
+    if (e.kind === 'pdf') {
+      const pdf = await openPdf(e);
+      const r = await pdfBlocks(pdf, (p, n) => setProg(p / n * 0.85, `${e.name}: sayfa ${p} / ${n}`), o.cols);
+      if (r.scanned && o.ocr) {
+        const text = await ocrPdf(e, pdf, o);
+        if (text.replace(/\s+/g, '').length < pdf.numPages * 20) { scanned.push(e); continue; }
+        chapters.push(...blocksToChapters(textToBlocks(text + '\n\n', false), e.title, o));
+        if (!coverSrc && o.cover === 'auto') { try { coverSrc = await renderPdfPage(pdf, 1, o.th); } catch (err) {} }
+        continue;
+      }
+      if (r.scanned) { scanned.push(e); continue; }
+      chapters.push(...blocksToChapters(r.blocks, e.title, o));
+      if (!coverSrc && o.cover === 'auto') { try { coverSrc = await renderPdfPage(pdf, 1, o.th); } catch (err) {} }
+    } else if (e.kind === 'txt') chapters.push(...blocksToChapters(textToBlocks(await readText(e.file), true), e.title, o));
+    else if (e.kind === 'html') chapters.push(...htmlToChapters(sanitize(htmlToBody(await readText(e.file))), e.title, o));
+    else if (e.kind === 'epub') chapters.push(...await epubChapters(e, o));
+    else showMsg(`${e.name} atlandı: görsel dosyalar için Manga modunu kullan.`, true);
+  }
+  if (paste && paste.trim()) chapters.push(...blocksToChapters(textToBlocks(paste.replace(/\r\n?/g, '\n'), true), title, o));
+  if (scanned.length) {
+    const m = showMsg(`<b>${scanned.map(e => esc(e.name)).join(', ')}</b> taranmış görünüyor; içinde seçilebilir metin yok${window.desk ? (o.ocr ? ' ve metin tanıma (OCR) de okunur metin bulamadı' : '. “Taranmış PDF\'lerde metni tanı (OCR)” seçeneğini açıp yeniden dene ya da') : ''}. Sayfaları görüntü olarak çevirebilirim. <button class="ghost" id="toImg" style="margin-top:8px">Görüntü olarak dönüştür</button>`, true, true);
+    m.querySelector('#toImg').onclick = () => { setMode('manga'); $('#dir').value = 'ltr'; $('#spread').value = 'keep'; $('#webtoon').checked = false; saveSettings(); schedulePreview(); $('#go').click(); };
+  }
+  if (!chapters.length) throw new Error(scanned.length ? 'Metin çıkarılamadı' : 'Dosyalarda metin bulunamadı');
+  if (o.review) chapters = await reviewChapters(chapters, title);
+  let cover = null;
+  if (state.coverFile) { try { coverSrc = await bitmap(state.coverFile); } catch (err) { showMsg('Kapak görseli okunamadı; varsayılan kapak kullanıldı.', true); } }
+  if (o.cover !== 'none' || state.coverFile) {
+    setProg(0.88, 'Kapak hazırlanıyor…');
+    const c = coverSrc ? fitCover(coverSrc, o.tw, o.th, o.color) : await genCover(title, o.author, o.tw, o.th);
+    cover = await toBlob(c, 0.85);
+  }
+  const blob = await makeEpub({ ...o, title, fixed: false, chapters, cover }, p => setProg(0.9 + p * 0.1, 'EPUB paketleniyor…'));
+  state.lastBook = chapters;
+  return { blob, info: `${chapters.length} bölüm · ${Math.round(chapters.reduce((a, c) => a + c.len, 0) / 1000)} bin karakter`, thumbs: cover ? [cover] : [], chapters };
+}
+const safeName = s => (s || 'kitap').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'kitap';
+
+$('#go').onclick = async () => {
+  if (state.busy) return;
+  const o = opts(); state.busy = true; state.cancel = false; updateGo();
+  $('#cancel').hidden = false; $('#msgs').innerHTML = ''; setProg(0, 'Başlıyor…');
+  const paste = state.mode === 'book' ? $('#paste').value : '';
+  const jobs = o.separate && state.files.length > 1 ? state.files.map(e => [[e], e.title, '']) : [[state.files, o.title || state.files[0]?.title || 'Yapıştırılan metin', paste]];
+  if (o.separate && state.files.length > 1 && paste.trim()) jobs.push([[], 'Yapıştırılan metin', paste]);
+  state.results = []; $('#bulk').hidden = true;
+  const ext = o.kepub ? '.kepub.epub' : '.epub';
+  let ok = 0, failed = 0;
+  try {
+    for (let j = 0; j < jobs.length; j++) {
+      const [ents, title, ps] = jobs[j];
+      state.jobPre = jobs.length > 1 ? `Kitap ${j + 1} / ${jobs.length} · ` : '';
+      try {
+        const r = state.mode === 'manga' ? await buildManga(ents, o, title) : await buildBook(ents, ps, o, title);
+        addResult(safeName(title) + ext, r, o); ok++;
+      } catch (err) {
+        if (jobs.length === 1 || err.message === 'İptal edildi') throw err;
+        failed++; showMsg(`${title}: ${err.message || err}. Atlandı, sıradakine geçildi.`, true);
+      }
+    }
+    state.jobPre = '';
+    setProg(1, failed ? `${ok} kitap hazır, ${failed} dosya atlandı.` : ok > 1 ? `${ok} kitap hazır.` : 'Hazır.');
+  } catch (err) {
+    state.jobPre = ''; setProg(0, ''); $('#progress').hidden = true;
+    showMsg(err.message === 'İptal edildi' ? 'Dönüştürme durduruldu.' : 'Bir sorun çıktı: ' + (err.message || err), true);
+  } finally { state.busy = false; state.jobPre = ''; $('#cancel').hidden = true; updateGo(); renderBulk(); }
+};
+$('#cancel').onclick = () => { state.cancel = true; if (state.reviewReject) state.reviewReject(); };
+
+/* ---------- cihaza / klasöre kaydetme (masaüstü) ---------- */
+function renderBulk() {
+  const n = state.results.length;
+  if (!window.desk || !n) { $('#bulk').hidden = true; return; }
+  $('#bulk').hidden = false; $('#bulkNote').textContent = '';
+  $('#bulkH').textContent = n > 1 ? `${n} kitabın hepsini tek seferde kaydet` : `“${state.results[0].name}” dosyasını kaydet`;
+  refreshDrives();
+}
+async function refreshDrives() {
+  if (!window.desk) return;
+  const sel = $('#driveSel'); sel.innerHTML = '<option value="">Cihaz aranıyor…</option>'; $('#sendAll').disabled = true;
+  let list = []; try { list = await window.desk.drives(); } catch (e) {}
+  state.drives = list;
+  sel.innerHTML = list.length
+    ? list.map((d, i) => `<option value="${i}">${esc(d.root.replace(/\\$/, ''))} · ${esc(d.kind || d.label || 'Çıkarılabilir disk')}${d.folder ? ' › ' + esc(d.folder) : ''}</option>`).join('')
+    : '<option value="">USB ile bağlı e-okuyucu bulunamadı</option>';
+  const k = list.findIndex(d => d.kind === curDevice().brand); if (k >= 0) sel.value = String(k);
+  syncSend();
+}
+function syncSend() {
+  const d = $('#driveSel').value === '' ? null : state.drives?.[+$('#driveSel').value];
+  $('#sendAll').disabled = !d || d.kind === 'Kindle';
+  $('#bulkNote').textContent = !d ? (state.drives?.length ? '' : 'Cihazı USB ile bağlayıp ↻ ile yeniden tara. Boox ve bazı yeni cihazlar sürücü harfi almaz (MTP); onlarda “Klasöre kaydet”i kullan.')
+    : d.kind === 'Kindle' ? "Kindle USB ile kopyalanan EPUB'u açmaz; Send to Kindle kullan." : '';
+}
+async function writeAll(dir) {
+  const note = $('#bulkNote'); let n = 0, last = null;
+  for (const r of state.results) { note.textContent = `${++n} / ${state.results.length} yazılıyor…`; last = await window.desk.writeFile(dir, r.name, await r.blob.arrayBuffer()); }
+  return { n, last };
+}
+const ipcErr = e => String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+$('#driveSel').onchange = syncSend;
+$('#driveRefresh').onclick = refreshDrives;
+$('#sendAll').onclick = async () => {
+  const d = state.drives?.[+$('#driveSel').value]; if (!d) return;
+  try { const { n } = await writeAll(d.target); $('#bulkNote').textContent = `${n} dosya ${d.target} konumuna yazıldı. Cihazı çıkarmadan önce Windows'ta “Güvenli kaldır”ı kullan.`; }
+  catch (e) { $('#bulkNote').textContent = 'Yazılamadı: ' + ipcErr(e); }
+};
+$('#saveAll').onclick = async () => {
+  let dir = null; try { dir = await window.desk.pickFolder(); } catch (e) {}
+  if (!dir) return;
+  try { const { n, last } = await writeAll(dir); $('#bulkNote').textContent = `${n} dosya ${dir} klasörüne kaydedildi.`; if (last) window.desk.showFile(last); }
+  catch (e) { $('#bulkNote').textContent = 'Kaydedilemedi: ' + ipcErr(e); }
+};
+
+/* ---------- kapak görseli ---------- */
+const COVER_TXT = $('#coverName').textContent;
+$('#coverIn').onchange = e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  state.coverFile = f; $('#coverName').textContent = `${f.name} · ${fmtSize(f.size)}`; $('#coverClear').hidden = false;
+};
+$('#coverClear').onclick = () => { state.coverFile = null; $('#coverName').textContent = COVER_TXT; $('#coverClear').hidden = true; };
+
+function addResult(name, r, o) {
+  const d = document.createElement('div'); d.className = 'res';
+  d.innerHTML = `<div><h3>${esc(name)}</h3><p>${esc(r.info)} · ${fmtSize(r.blob.size)}</p></div><button class="primary">İndir</button><p class="note" hidden></p>`;
+  const note = d.querySelector('.note');
+  if (o && o.brand === 'Kindle') {
+    const MB = 1048576;
+    note.hidden = false;
+    note.textContent = r.blob.size > 200 * MB ? 'Dosya 200 MB\'tan büyük; Send to Kindle kabul etmez. Görüntü kalitesini düşür ya da “Her dosyayı ayrı EPUB yap” ile böl.'
+      : r.blob.size > 50 * MB ? 'Dosya 50 MB\'tan büyük; e-postayla gönderilemez. Send to Kindle uygulamasını ya da web sayfasını kullan.'
+      : 'Kindle için: dosyayı Send to Kindle ile gönder (USB ile kopyalanan EPUB açılmaz).';
+  }
+  d.querySelector('button').onclick = () => saveFile(name, r.blob, note);
+  $('#results').prepend(d);
+  state.results.push({ name, blob: r.blob });
+  const th = $('#thumbs'); th.innerHTML = '';
+  if (state.mode === 'manga') for (const b of r.thumbs) { const im = new Image(); im.alt = ''; im.src = URL.createObjectURL(b); th.append(im); }
+  if (r.chapters) showBookPreview(r.chapters);
+}
+let dl = null;
+async function saveFile(name, blob, note) {
+  const say = t => { note.hidden = false; note.textContent = t; };
+  try { if (!dl && window.claude && window.claude.use) dl = await window.claude.use('downloads'); } catch (e) { dl = null; }
+  if (dl) {
+    try { await dl.save({ filename: name, data: blob }); say('İndirildi. Şimdi cihazına kopyalayabilirsin.'); return; }
+    catch (e) {
+      if (e && e.code === 'declined') return say('İndirme iptal edildi.');
+      if (e && e.code === 'rate_limited') return say('Açık bir indirme penceresi var; onu kapatıp tekrar dene.');
+    }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  say('İndirme başlatıldı.');
+}
+
+/* ---------- önizleme ---------- */
+let pvTimer = null, pvToken = 0, pvUrl = null;
+function setScreenRatio() { const o = opts(); $('#screen').style.aspectRatio = `${o.tw} / ${o.th}`; document.querySelectorAll('.thumbs img').forEach(i => i.style.aspectRatio = `${o.tw} / ${o.th}`); }
+function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(preview, 280); }
+function screenSet(node) { const s = $('#screen'); s.innerHTML = ''; s.append(node); }
+const SAMPLE = '<h2>Birinci Bölüm</h2><p>Sabahın ilk ışıkları pencerenin pervazına düştüğünde, Selim çoktan uyanmış, masanın başında elindeki eski mektubu bir kez daha okuyordu. Satırlar yıllar önce yazılmıştı ama mürekkep hâlâ ilk günkü gibi koyuydu.</p><p>Kapı aralandı. Annesi bir şey söylemeden içeri girdi, çayı masanın kenarına bıraktı ve pencereyi biraz daha açtı. Dışarıdan simitçinin sesi geliyordu.</p><p>“Yine mi o mektup?” dedi sonunda, sesini yumuşak tutmaya çalışarak.</p><p>Selim başını kaldırmadı. Mektubu katlayıp zarfına koydu, zarfı da çekmecenin en dibine, defterlerin altına yerleştirdi. Bugün, diye düşündü, bugün sonunda o kapıyı çalacağım.</p>';
+function showBookPreview(chapters) {
+  const o = opts(); const d = document.createElement('div');
+  d.className = 'pv-text' + (o.pstyle === 'space' ? ' sp' : '') + (o.justify ? ' just' : '');
+  d.lang = o.lang;
+  let html = SAMPLE, cap = 'Örnek metin; ayarlar cihazdaki görünümü değiştirir. Yazı tipi ve boyutunu cihazından seçersin.';
+  if (chapters && chapters.length) { const c = chapters.find(c => c.len > 200) || chapters[0]; html = (c.headed ? '' : `<h2>${esc(c.title)}</h2>`) + c.parts[0].slice(0, 6000); cap = `“${c.title}” bölümünün başı · toplam ${chapters.length} bölüm`; }
+  d.innerHTML = html; screenSet(d); $('#pvCap').textContent = cap; $('#pvNav').hidden = true;
+}
+async function preview() {
+  setScreenRatio();
+  const my = ++pvToken;
+  if (state.mode === 'book') { $('#thumbs').innerHTML = ''; showBookPreview(state.lastBook); return; }
+  const e = state.files.find(f => ['img', 'cbz', 'cbr', 'epub', 'pdf'].includes(f.kind));
+  if (!e) { const p = document.createElement('div'); p.className = 'pv-empty'; p.textContent = 'CBZ, EPUB, PDF ya da görsel eklediğinde ilk sayfa ayarlarınla işlenip burada görünecek.'; screenSet(p); $('#pvCap').textContent = ''; $('#pvNav').hidden = true; return; }
+  try {
+    $('#pvCap').textContent = 'Önizleme hazırlanıyor…';
+    const s = await openSource(e); if (my !== pvToken) return;
+    if (!s.count) { $('#pvCap').textContent = 'Bu dosyada görüntü bulunamadı.'; return; }
+    const i = state.pvIndex = Math.min(state.pvIndex, s.count - 1);
+    const bm = await s.get(i); if (my !== pvToken) return;
+    const o = opts(), cs = processImage(bm, o, false, true); if (bm.close) bm.close();
+    const b = await toBlob(cs[0], o.quality); if (my !== pvToken) return;
+    if (pvUrl) URL.revokeObjectURL(pvUrl); pvUrl = URL.createObjectURL(b);
+    const im = new Image(); im.alt = `${i + 1}. sayfa önizlemesi`; im.src = pvUrl; screenSet(im);
+    $('#pvNav').hidden = false; $('#pvPrev').disabled = i === 0; $('#pvNext').disabled = i >= s.count - 1;
+    $('#pvCap').textContent = `${e.name} · sayfa ${i + 1} / ${s.count}${cs.length > 1 ? ` · ${cs.length} parçaya bölündü, ilki gösteriliyor` : ''}${o.panels !== 'off' ? (cs.found ? ` · ${cs.found} panel bulundu` : ' · panel bulunamadı, sayfa bütün kalır') : ''} · ~${fmtSize(b.size)}`;
+  } catch (err) { if (my === pvToken) $('#pvCap').textContent = 'Önizleme yapılamadı: ' + (err.message || err); }
+}
+$('#pvPrev').onclick = () => { state.pvIndex = Math.max(0, state.pvIndex - 1); preview(); };
+$('#pvNext').onclick = () => { state.pvIndex++; preview(); };
+
+/* ---------- form olayları ---------- */
+function syncOutputs() {
+  $('#gammaOut').textContent = (+$('#gamma').value).toFixed(2).replace('.', ',') + (+$('#gamma').value > 1.05 ? ' · koyu' : +$('#gamma').value < 0.95 ? ' · açık' : ' · nötr');
+  $('#qualityOut').textContent = '%' + $('#quality').value;
+  $('#sharpOut').textContent = +$('#sharp').value ? '%' + $('#sharp').value : 'kapalı';
+  $('#panelsHint').hidden = $('#panels').value === 'off';
+  syncDevice(false);
+}
+document.querySelectorAll('input,select').forEach(el => {
+  if (el.id === 'fileIn') return;
+  el.addEventListener(el.type === 'range' ? 'input' : 'change', () => { if (el.id === 'preset') syncDevice(true); syncOutputs(); saveSettings(); if (el.id !== 'title' && el.id !== 'author' && el.id !== 'separate') schedulePreview(); });
+});
+loadSettings();
+setMode(state.mode, true);
+syncOutputs();
+initProfiles();
+if (!window.desk) $('#ocrRow').hidden = true;
+if (!window.JSZip) showMsg('Gerekli kütüphaneler yüklenemedi. Uygulamayı yeniden başlat.', true);
+}
+</script>
+</body>
+</html>

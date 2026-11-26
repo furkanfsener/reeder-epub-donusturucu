@@ -1,0 +1,8 @@
+# bağımlılıklar ve derleme çıktısı
+node_modules/
+dist/
+tools/
+
+# eski sürüm yedekleri
+*.yedek*
+app.asar.*
